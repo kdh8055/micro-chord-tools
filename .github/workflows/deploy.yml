@@ -24,6 +24,19 @@ jobs:
       - name: Run generate_pages.py
         run: python3 generate_pages.py
 
+      - name: Prepare static assets folder
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp index.html robots.txt sitemap.xml dist/
+          for d in */; do
+            d="${d%/}"
+            if [ "$d" != "dist" ] && [ "$d" != "node_modules" ] && [ -f "$d/index.html" ]; then
+              cp -r "$d" "dist/$d"
+            fi
+          done
+          echo "Staged items in dist: $(ls -1 dist | wc -l)"
+
       - name: Deploy with Wrangler
         uses: cloudflare/wrangler-action@v3
         with:

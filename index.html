@@ -1,0 +1,2416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-site-verification" content="YOUR_SEARCH_CONSOLE_CODE" />
+  <title>Chord &amp; Fretboard Diagram Generator — Guitar, Ukulele, Bass &amp; Piano</title>
+  <meta name="description" content="Free online chord chart, guitar/ukulele/bass fretboard, and piano keyboard diagram generator. Click to place finger dots or export blank print-ready SVG, vector PDF, and 300dpi JPG." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.5.0/dist/svg2pdf.umd.min.js" defer></script>
+  <style id="printPageStyle">@page { size: 210mm 297mm; margin: 0; }</style>
+  <style>
+    :root {
+      --bg: #0c0e17;
+      --panel: #131726;
+      --panel-2: #1a2033;
+      --line: #2b3452;
+      --text: #eef2ff;
+      --muted: #9aa7cc;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.2);
+      --accent-2: #059669;
+      --danger: #f87171;
+      --sidebar-w: 418px;
+      --font-serif-stack: "Noto Serif KR", "AppleMyungjo", "Batang", Georgia, "Times New Roman", serif;
+      --font-sans-stack: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Nanum Gothic", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans-stack);
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      min-height: 0;
+    }
+
+    .sidebar-head {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 12px 8px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .head-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sidebar-head h1 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    .sidebar-head p {
+      margin: 3px 0 0;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .preset-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .btn-preset {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid #059669;
+      color: #a7f3d0;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-radius: 6px;
+    }
+
+    .btn-preset:hover { background: rgba(16, 185, 129, 0.28); }
+
+    .btn-reset {
+      width: auto;
+      flex-shrink: 0;
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+      padding: 4px 9px;
+      font-size: 10.5px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .btn-reset:hover { background: rgba(248, 113, 113, 0.2); }
+
+    .sidebar-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 6px 9px;
+    }
+
+    .card-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-title .mini-btn {
+      width: auto;
+      padding: 1px 6px;
+      font-size: 9.5px;
+      border-radius: 4px;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: #fca5a5;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .card-title .mini-btn:hover { background: rgba(248, 113, 113, 0.25); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+
+    button, select, input[type="text"], input[type="number"], input[type="color"] {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #0f1320;
+      color: var(--text);
+      font-size: 11px;
+      padding: 4px 6px;
+      font-family: inherit;
+    }
+
+    select:disabled, input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.12s ease;
+    }
+
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    .cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 5px;
+      padding-bottom: 3px;
+    }
+
+    .cat-tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 4px 1px 5px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .cat-tab.active {
+      color: #6ee7b7;
+      border-bottom-color: var(--accent);
+    }
+
+    .preset-chip {
+      background: #121728;
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 4px 5px;
+      font-size: 10.5px;
+    }
+
+    .preset-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #d1fae5;
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 9.8px;
+      color: var(--muted);
+    }
+
+    .check-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px 8px;
+      margin-bottom: 5px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .check.dimmed { opacity: 0.45; cursor: not-allowed; }
+    .check input { width: auto; margin: 0; accent-color: var(--accent); }
+
+    .check-inline-group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .check-sub { font-size: 9.5px; color: var(--muted); gap: 3px; }
+
+    .interact-hint {
+      font-size: 9.5px;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 5px;
+      padding: 4px 7px;
+      line-height: 1.35;
+      margin-top: 4px;
+    }
+
+    .title-group { display: flex; flex-direction: column; gap: 4px; }
+
+    .title-block {
+      background: rgba(15, 19, 32, 0.55);
+      border: 1px solid rgba(43, 52, 82, 0.7);
+      border-radius: 6px;
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 2px;
+      min-height: 16px;
+    }
+
+    .field-meta-label {
+      font-size: 9.3px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .font-toggle {
+      display: inline-flex;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .font-toggle button {
+      width: auto;
+      border: 0;
+      border-radius: 0;
+      padding: 1px 5px;
+      font-size: 9.2px;
+      line-height: 1.25;
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+
+    .font-toggle button.active {
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 700;
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: 26px 1fr 26px;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .stepper button {
+      padding: 3px 0;
+      font-size: 13px;
+      line-height: 1;
+      background: #222a42;
+      border-color: #465480;
+      color: #e0e7ff;
+    }
+
+    .stepper button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #052e16;
+    }
+
+    .stepper input[type="number"] {
+      text-align: center;
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+
+    .stepper input[type="number"]::-webkit-outer-spin-button,
+    .stepper input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .range-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.8px;
+      color: var(--muted);
+      margin-bottom: 1px;
+    }
+
+    .range-row.dimmed { opacity: 0.45; }
+
+    input[type="range"] {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 14px;
+    }
+
+    .color-bar {
+      display: grid;
+      grid-template-columns: 38px repeat(4, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+
+    .color-bar input[type="color"] { height: 24px; padding: 1px; cursor: pointer; }
+
+    .swatch-btn {
+      height: 24px;
+      padding: 0;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 9.5px;
+    }
+
+    .swatch-btn.active {
+      outline: 2px solid #6ee7b7;
+      outline-offset: 1px;
+    }
+
+    .sidebar-foot {
+      flex-shrink: 0;
+      padding: 7px 12px 9px;
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .foot-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .btn-export {
+      padding: 7.5px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      border-radius: 7px;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-jpg {
+      background: #17253f;
+      color: #e0f2fe;
+      border: 1px solid #38bdf8;
+    }
+
+    .btn-jpg:hover:not(:disabled) { background: #1e3a5f; }
+
+    .btn-svg {
+      background: #132e2e;
+      color: #ccfbf1;
+      border: 1px solid #14b8a6;
+    }
+
+    .btn-svg:hover:not(:disabled) { background: #1a4040; }
+
+    .btn-pdf {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #042f2e;
+      border: 1px solid #34d399;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.32);
+    }
+
+    .btn-pdf:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .foot-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .mini-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 6px;
+      border-radius: 7px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 10.5px;
+      transition: background 0.12s ease, transform 0.12s ease;
+    }
+
+    .sister-cta {
+      background: rgba(99, 102, 241, 0.18);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #c7d2fe;
+    }
+
+    .sister-cta:hover { background: rgba(99, 102, 241, 0.34); transform: translateY(-1px); }
+
+    .paypal-cta {
+      background: rgba(0, 48, 135, 0.28);
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      color: #dbeafe;
+    }
+
+    .paypal-cta:hover { background: rgba(0, 48, 135, 0.48); transform: translateY(-1px); }
+
+    .gumroad-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #04201c;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: -0.01em;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .gumroad-cta:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      height: 100vh;
+      background: var(--bg);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #0f1320;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .meta-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+    .meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: #a7f3d0;
+      background: var(--accent-soft);
+      white-space: nowrap;
+    }
+
+    .zoom-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .zoom-controls button { width: auto; padding: 3px 9px; font-size: 11px; }
+    .zoom-controls button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #052e16;
+    }
+
+    .canvas-scroll {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: auto;
+      padding: 18px;
+      display: block;
+    }
+
+    .canvas-scroll.fit-mode { overflow-x: hidden; }
+
+    .sheet-stage {
+      width: fit-content;
+      min-width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .sheet-frame {
+      background: #ffffff;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .sheet-frame svg { display: block; width: 100%; height: 100%; }
+    .sheet-frame svg [data-hit] { cursor: pointer; }
+    .sheet-frame svg [data-hit]:hover { fill: rgba(16, 185, 129, 0.14); }
+
+    @media (max-width: 900px) {
+      html, body { height: auto; overflow: visible; }
+      .app { display: flex; flex-direction: column; height: auto; width: 100%; }
+      .sidebar, .workspace { height: auto; border-right: 0; }
+      .sidebar-body { overflow: visible; }
+      .canvas-scroll { overflow: visible; padding: 12px; }
+      .sheet-stage { min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="head-top">
+          <div>
+            <h1>Chord &amp; Fretboard Generator</h1>
+            <p>Interactive Click-to-Mark · Vector SVG/PDF · 300dpi JPG</p>
+          </div>
+          <button id="resetBtn" class="btn-reset" type="button">Reset</button>
+        </div>
+        <div class="preset-actions">
+          <button id="savePresetBtn" class="btn-preset" type="button">Save Preset (.json)</button>
+          <button id="loadPresetBtn" class="btn-preset" type="button">Load Preset</button>
+          <input id="loadPresetInput" type="file" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
+      <div class="sidebar-body">
+        <div class="card">
+          <div class="card-title">Diagram Type</div>
+          <div id="catTabs" class="cat-tabs"></div>
+          <div id="presetButtons" class="grid-3"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Diagram Setup</span>
+            <button id="clearMarksBtn" class="mini-btn" type="button">Clear Marks</button>
+          </div>
+          <div class="grid-3" style="margin-bottom:5px;">
+            <label class="field">Density
+              <select id="density">
+                <option value="12">12 (3×4)</option>
+                <option value="16" selected>16 (4×4)</option>
+                <option value="20">20 (4×5)</option>
+                <option value="25">25 (5×5)</option>
+                <option value="30">30 (5×6)</option>
+              </select>
+            </label>
+            <label class="field">Start Fret
+              <select id="startFret">
+                <option value="1" selected>1fr (Nut)</option>
+                <option value="2">2fr</option>
+                <option value="3">3fr</option>
+                <option value="5">5fr</option>
+                <option value="7">7fr</option>
+                <option value="9">9fr</option>
+                <option value="12">12fr</option>
+              </select>
+            </label>
+            <label class="field">Quick Fill
+              <select id="quickFill">
+                <option value="blank" selected>Blank Sheet</option>
+                <option value="guitar_open">Guitar Open</option>
+                <option value="guitar_barre">Guitar Barre</option>
+                <option value="guitar_jazz">Guitar Jazz 7th</option>
+                <option value="uke_basic">Ukulele Basic</option>
+                <option value="piano_major">Piano Major</option>
+                <option value="piano_minor">Piano Minor</option>
+                <option value="scale_pent">A Minor Pent.</option>
+                <option value="scale_cmaj">C Major Scale</option>
+              </select>
+            </label>
+          </div>
+          <div class="check-row" style="margin-bottom:0;">
+            <label id="leftHandLabel" class="check"><input id="leftHanded" type="checkbox" /> Left-Handed</label>
+            <label class="check"><input id="showLabels" type="checkbox" checked /> Labels / Fret Nos.</label>
+          </div>
+          <div class="interact-hint">
+            Click frets/keys on the sheet to toggle dots (● → ◉ Root → clear). Click above nut for ○ / ×, or click titles to rename.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Title &amp; Subtitle</div>
+          <div class="title-group">
+            <div class="title-block">
+              <div class="title-block-head">
+                <label class="check"><input id="firstTitleOn" type="checkbox" checked /> <strong>A-1. First Page</strong></label>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <div class="field-meta-row">
+                    <span class="field-meta-label">Title</span>
+                    <div class="font-toggle" data-target="firstTitleFont">
+                      <button type="button" data-font="serif" class="active">Serif</button>
+                      <button type="button" data-font="sans">Sans</button>
+                    </div>
+                  </div>
+                  <input id="firstTitle" type="text" value="Guitar Chord Chart" placeholder="First page title" />
+                </div>
+                <div>
+                  <div class="field-meta-row">
+                    <label class="check" style="font-size:9.3px; color:var(--muted);"><input id="allPagesSameOn" type="checkbox" /> A-2. All Pages</label>
+                    <div class="font-toggle" data-target="firstSubFont">
+                      <button type="button" data-font="serif">Serif</button>
+                      <button type="button" data-font="sans" class="active">Sans</button>
+                    </div>
+                  </div>
+                  <input id="firstSub" type="text" value="Standard Tuning (EADGBE)" placeholder="Tuning / subtitle" />
+                </div>
+              </div>
+            </div>
+
+            <div class="title-block">
+              <div class="title-block-head">
+                <label class="check"><input id="otherTitleOn" type="checkbox" /> <strong>B. Other Pages (p.2+)</strong></label>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <div class="field-meta-row">
+                    <span class="field-meta-label">Title</span>
+                    <div class="font-toggle" data-target="otherTitleFont">
+                      <button type="button" data-font="serif" class="active">Serif</button>
+                      <button type="button" data-font="sans">Sans</button>
+                    </div>
+                  </div>
+                  <input id="otherTitle" type="text" value="Chord Progression Sheet" placeholder="Running title (p.2+)" />
+                </div>
+                <div>
+                  <div class="field-meta-row">
+                    <span class="field-meta-label">Auto-off A-2</span>
+                    <div class="font-toggle" data-target="otherSubFont">
+                      <button type="button" data-font="serif">Serif</button>
+                      <button type="button" data-font="sans" class="active">Sans</button>
+                    </div>
+                  </div>
+                  <input id="otherSub" type="text" value="Practice Notes" placeholder="Subtitle / key" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Page &amp; Layout</div>
+          <div class="grid-3" style="margin-bottom:4px;">
+            <label class="field">Paper
+              <select id="paperSize">
+                <option value="A4" selected>A4</option>
+                <option value="Letter">Letter</option>
+                <option value="A3">A3</option>
+              </select>
+            </label>
+            <label class="field">Orient
+              <select id="orientation">
+                <option value="portrait" selected>Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <label class="field">Sheets
+              <div class="stepper">
+                <button id="sheetsMinus" type="button" aria-label="Decrease sheets">&minus;</button>
+                <input id="pages" type="number" min="1" max="20" value="1" />
+                <button id="sheetsPlus" type="button" aria-label="Increase sheets">+</button>
+              </div>
+            </label>
+          </div>
+          <div class="check-row">
+            <label class="check"><input id="twoUp" type="checkbox" /> 2-Up Half-Fold</label>
+            <label id="foldLineLabel" class="check"><input id="foldLine" type="checkbox" checked /> Center Fold Line</label>
+            <label class="check"><input id="pageNums" type="checkbox" checked /> Page Numbers</label>
+            <div class="check-inline-group">
+              <label class="check"><input id="notesBox" type="checkbox" /> Notes Box</label>
+              <label id="notesAllLabel" class="check check-sub"><input id="notesAllPages" type="checkbox" /> All p.</label>
+            </div>
+          </div>
+          <div id="gutterRow" class="range-row"><span>Center Gutter (2-Up)</span><span id="gutterVal">4 mm</span></div>
+          <input id="gutter" type="range" min="0" max="24" value="4" />
+        </div>
+
+        <div class="card">
+          <div class="card-title">Fine Tuning</div>
+          <div class="grid-3" style="gap:5px; margin-bottom:5px;">
+            <div>
+              <div class="range-row"><span>L/R</span><span id="lrVal">16</span></div>
+              <input id="marginLR" type="range" min="8" max="28" value="16" />
+            </div>
+            <div>
+              <div class="range-row"><span>Top</span><span id="topVal">18</span></div>
+              <input id="marginTop" type="range" min="8" max="28" value="18" />
+            </div>
+            <div>
+              <div class="range-row"><span>Bot</span><span id="botVal">16</span></div>
+              <input id="marginBot" type="range" min="8" max="28" value="16" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:5px;">
+            <select id="lineWeight">
+              <option value="0.3">Thin (0.3 pt)</option>
+              <option value="0.45" selected>Light (0.45 pt)</option>
+              <option value="0.6">Normal (0.6 pt)</option>
+            </select>
+            <div class="color-bar">
+              <input id="lineColor" type="color" value="#111111" aria-label="Line color" />
+              <button class="swatch-btn active" type="button" data-color="#111111" style="background:#111111; color:#fff;">BLK</button>
+              <button class="swatch-btn" type="button" data-color="#475569" style="background:#475569; color:#fff;">GRY</button>
+              <button class="swatch-btn" type="button" data-color="#0f766e" style="background:#0f766e; color:#fff;">TEAL</button>
+              <button class="swatch-btn" type="button" data-color="#4f46e5" style="background:#4f46e5; color:#fff;">IND</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="foot-actions">
+          <button id="dlJpgBtn" class="btn-export btn-jpg" type="button">JPG</button>
+          <button id="dlSvgBtn" class="btn-export btn-svg" type="button">SVG</button>
+          <button id="dlPdfBtn" class="btn-export btn-pdf" type="button">PDF</button>
+        </div>
+        <div class="foot-links">
+          <a class="mini-cta sister-cta" href="https://micro-sheet-tools.kdh8055.workers.dev" target="_blank" rel="noopener">
+            Sheet Music &amp; TAB &rarr;
+          </a>
+          <a class="mini-cta paypal-cta" href="https://paypal.me/kdh8055" target="_blank" rel="noopener">
+            Support PayPal &rarr;
+          </a>
+        </div>
+        <a class="gumroad-cta" href="https://kdhorizon20.gumroad.com/" target="_blank" rel="noopener">
+          70 Chord &amp; Fretboard SVG · AI · PDF Pack - $5.99 &rarr;
+        </a>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <div class="toolbar">
+        <div class="meta-group">
+          <div id="metaLabel" class="meta">A4 · 210 × 297 mm · 16 boxes/p</div>
+          <span id="statusBadge" class="badge">Click diagram to mark</span>
+        </div>
+        <div class="zoom-controls">
+          <button id="zoomFit" class="active" type="button">Fit</button>
+          <button id="zoom100" type="button">100%</button>
+          <button id="zoom125" type="button">125%</button>
+          <span id="pageLabel" style="font-size:11px; color:var(--muted); min-width:86px; text-align:center;">1 sheet · 1 page</span>
+        </div>
+      </div>
+
+      <div id="canvasScroll" class="canvas-scroll fit-mode">
+        <div id="sheetStage" class="sheet-stage"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "micro_chord_tools_preset_v1";
+
+    const PAPER_MM = {
+      A4: [210, 297],
+      Letter: [215.9, 279.4],
+      A3: [297, 420]
+    };
+
+    const FONT_STACKS = {
+      serif: '"Noto Serif KR", "AppleMyungjo", "Batang", Georgia, "Times New Roman", serif',
+      sans: '"Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Nanum Gothic", Arial, sans-serif'
+    };
+
+    const CATEGORIES = {
+      chords: {
+        label: "Chords",
+        items: ["Guitar 6-Str", "Ukulele 4-Str", "Bass 4-Str", "Bass 5-Str"]
+      },
+      fretboard: {
+        label: "Fretboard",
+        items: ["Guitar 12-Fr", "Guitar 15-Fr", "Ukulele 12-Fr", "Bass 4-Str", "Bass 5-Str"]
+      },
+      piano: {
+        label: "Piano",
+        items: ["1-Octave", "2-Octave", "3-Octave"]
+      },
+      combo: {
+        label: "Combo",
+        items: ["Chords+Lyrics", "Chords+TAB", "Fret+Notes"]
+      }
+    };
+
+    const FIELD_IDS = [
+      "density", "startFret", "quickFill", "leftHanded", "showLabels",
+      "firstTitleOn", "allPagesSameOn", "firstTitle", "firstSub",
+      "otherTitleOn", "otherTitle", "otherSub",
+      "paperSize", "orientation", "pages", "twoUp", "foldLine", "pageNums",
+      "notesBox", "notesAllPages", "gutter",
+      "marginLR", "marginTop", "marginBot", "lineWeight", "lineColor"
+    ];
+
+    // Quick Fill Library (Authentic Guitar, Ukulele, Piano Chords & Scales)
+    const QUICK_CHORDS = {
+      guitar_open: [
+        { name: "C", frets: [-1, 3, 2, 0, 1, 0], roots: [1] },
+        { name: "G", frets: [3, 2, 0, 0, 0, 3], roots: [0, 5] },
+        { name: "D", frets: [-1, -1, 0, 2, 3, 2], roots: [2] },
+        { name: "A", frets: [-1, 0, 2, 2, 2, 0], roots: [1] },
+        { name: "E", frets: [0, 2, 2, 1, 0, 0], roots: [0, 5] },
+        { name: "Am", frets: [-1, 0, 2, 2, 1, 0], roots: [1] },
+        { name: "Em", frets: [0, 2, 2, 0, 0, 0], roots: [0, 5] },
+        { name: "Dm", frets: [-1, -1, 0, 2, 3, 1], roots: [2] },
+        { name: "F", frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "C7", frets: [-1, 3, 2, 3, 1, 0], roots: [1] },
+        { name: "G7", frets: [3, 2, 0, 0, 0, 1], roots: [0] },
+        { name: "D7", frets: [-1, -1, 0, 2, 1, 2], roots: [2] },
+        { name: "A7", frets: [-1, 0, 2, 0, 2, 0], roots: [1] },
+        { name: "E7", frets: [0, 2, 0, 1, 0, 0], roots: [0] },
+        { name: "B7", frets: [-1, 2, 1, 2, 0, 2], roots: [1] },
+        { name: "Fmaj7", frets: [-1, -1, 3, 2, 1, 0], roots: [2] },
+        { name: "Cmaj7", frets: [-1, 3, 2, 0, 0, 0], roots: [1] },
+        { name: "Am7", frets: [-1, 0, 2, 0, 1, 0], roots: [1] },
+        { name: "Dm7", frets: [-1, -1, 0, 2, 1, 1], roots: [2] },
+        { name: "Em7", frets: [0, 2, 2, 0, 3, 0], roots: [0] }
+      ],
+      guitar_barre: [
+        { name: "F (E-Shape)", base: 1, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Fm (Em-Shape)", base: 1, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "F7 (E7-Shape)", base: 1, frets: [1, 3, 1, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Bb (A-Shape)", base: 1, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Bbm (Am-Shape)", base: 1, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Bb7 (A7-Shape)", base: 1, frets: [-1, 1, 3, 1, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "G (3fr)", base: 3, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Gm (3fr)", base: 3, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "C (3fr)", base: 3, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Cm (3fr)", base: 3, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "A (5fr)", base: 5, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Am (5fr)", base: 5, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "D (5fr)", base: 5, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Dm (5fr)", base: 5, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "B (7fr)", base: 7, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Em (7fr)", base: 7, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } }
+      ],
+      guitar_jazz: [
+        { name: "Cmaj7", base: 3, frets: [-1, 1, 3, 2, 3, 1], roots: [1] },
+        { name: "Cm7", base: 3, frets: [-1, 1, 3, 1, 2, 1], roots: [1] },
+        { name: "C7", base: 3, frets: [-1, 1, 3, 1, 3, 1], roots: [1] },
+        { name: "Cm7b5", base: 3, frets: [-1, 1, 2, 1, 2, -1], roots: [1] },
+        { name: "Gmaj7", base: 3, frets: [1, -1, 2, 2, 1, -1], roots: [0] },
+        { name: "Gm7", base: 3, frets: [1, -1, 1, 1, 1, -1], roots: [0] },
+        { name: "G7", base: 3, frets: [1, -1, 1, 2, 1, -1], roots: [0] },
+        { name: "Gdim7", base: 2, frets: [2, -1, 1, 2, 1, -1], roots: [0] },
+        { name: "Dm9", base: 3, frets: [-1, 3, 1, 3, 3, -1], roots: [1] },
+        { name: "G13", base: 3, frets: [1, -1, 1, 2, 3, -1], roots: [0] },
+        { name: "Cmaj9", base: 2, frets: [-1, 2, 1, 3, 2, -1], roots: [1] },
+        { name: "A7b9", base: 4, frets: [2, -1, 2, 3, 2, 3], roots: [0] }
+      ],
+      uke_basic: [
+        { name: "C", frets: [0, 0, 0, 3], roots: [3] },
+        { name: "G", frets: [0, 2, 3, 2], roots: [0] },
+        { name: "F", frets: [2, 0, 1, 0], roots: [2] },
+        { name: "Am", frets: [2, 0, 0, 0], roots: [3] },
+        { name: "Dm", frets: [2, 2, 1, 0], roots: [1] },
+        { name: "Em", frets: [0, 4, 3, 2], roots: [2] },
+        { name: "D", frets: [2, 2, 2, 0], roots: [1] },
+        { name: "A", frets: [2, 1, 0, 0], roots: [3] },
+        { name: "E7", frets: [1, 2, 0, 2], roots: [2] },
+        { name: "G7", frets: [0, 2, 1, 2], roots: [0] },
+        { name: "C7", frets: [0, 0, 0, 1], roots: [1] },
+        { name: "A7", frets: [0, 1, 0, 0], roots: [3] },
+        { name: "D7", frets: [2, 2, 2, 3], roots: [1] },
+        { name: "Bb", frets: [3, 2, 1, 1], roots: [3], barre: { fret: 1, from: 2, to: 3 } },
+        { name: "Bm", frets: [4, 2, 2, 2], roots: [3], barre: { fret: 2, from: 1, to: 3 } },
+        { name: "Fm", frets: [1, 0, 1, 3], roots: [2] }
+      ],
+      piano_major: [
+        { name: "C Major", keys: [0, 4, 7] }, { name: "G Major", keys: [7, 11, 14] },
+        { name: "D Major", keys: [2, 6, 9] }, { name: "A Major", keys: [9, 13, 16] },
+        { name: "E Major", keys: [4, 8, 11] }, { name: "B Major", keys: [11, 15, 18] },
+        { name: "F Major", keys: [5, 9, 12] }, { name: "Bb Major", keys: [10, 14, 17] },
+        { name: "Eb Major", keys: [3, 7, 10] }, { name: "Ab Major", keys: [8, 12, 15] },
+        { name: "Db Major", keys: [1, 5, 8] }, { name: "Gb Major", keys: [6, 10, 13] }
+      ],
+      piano_minor: [
+        { name: "A Minor", keys: [9, 12, 16] }, { name: "E Minor", keys: [4, 7, 11] },
+        { name: "B Minor", keys: [11, 14, 18] }, { name: "F# Minor", keys: [6, 9, 13] },
+        { name: "C# Minor", keys: [1, 4, 8] }, { name: "G# Minor", keys: [8, 11, 15] },
+        { name: "D Minor", keys: [2, 5, 9] }, { name: "G Minor", keys: [7, 10, 14] },
+        { name: "C Minor", keys: [0, 3, 7] }, { name: "F Minor", keys: [5, 8, 12] },
+        { name: "Bb Minor", keys: [10, 13, 17] }, { name: "Eb Minor", keys: [3, 6, 10] }
+      ]
+    };
+
+    // Guitar 6-string standard tuning semitones from C: E=4, A=9, D=2, G=7, B=11, E=4 (string 0=low E, 5=high E)
+    const GUITAR_TUNING = [4, 9, 2, 7, 11, 4];
+
+    const state = {
+      cat: "chords",
+      preset: "Guitar 6-Str",
+      zoomMode: "fit",
+      prevOrientBeforeTwoUp: "portrait",
+      fonts: {
+        firstTitleFont: "serif",
+        firstSubFont: "sans",
+        otherTitleFont: "serif",
+        otherSubFont: "sans"
+      },
+      // Interactive marks keyed by "p{page}_i{index}"
+      marks: {}
+    };
+
+    const fontSubsetCache = new Map();
+    const $ = (id) => document.getElementById(id);
+
+    function timestampStr() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function getExportFilePrefix() {
+      const paper = $("paperSize").value;
+      const mode = $("twoUp").checked ? "2up" : "1up";
+      const slug = `${state.cat}-${state.preset}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      return `diagram-${slug}-${paper}-${mode}-${timestampStr()}`;
+    }
+
+    function syncExportButtonLabels() {
+      const sheets = Math.max(1, Math.min(20, parseInt($("pages").value, 10) || 1));
+      $("dlJpgBtn").textContent = sheets > 1 ? "JPG ZIP" : "JPG";
+      $("dlSvgBtn").textContent = sheets > 1 ? "SVG ZIP" : "SVG";
+      $("dlPdfBtn").textContent = "PDF";
+    }
+
+    function syncDependentControls() {
+      const twoUp = $("twoUp").checked;
+      $("orientation").disabled = twoUp;
+      $("foldLine").disabled = !twoUp;
+      $("gutter").disabled = !twoUp;
+      $("foldLineLabel").classList.toggle("dimmed", !twoUp);
+      $("gutterRow").classList.toggle("dimmed", !twoUp);
+
+      const notesOn = $("notesBox").checked;
+      $("notesAllPages").disabled = !notesOn;
+      $("notesAllLabel").classList.toggle("dimmed", !notesOn);
+
+      const isPiano = state.cat === "piano";
+      $("leftHanded").disabled = isPiano;
+      $("leftHandLabel").classList.toggle("dimmed", isPiano);
+      $("startFret").disabled = isPiano || state.cat === "fretboard" || state.preset === "Fret+Notes";
+    }
+
+    function syncDensityOptions() {
+      const sel = $("density");
+      const prev = sel.value;
+      let opts = [];
+      if (state.cat === "chords") {
+        opts = [
+          ["12", "12 (3×4)"], ["16", "16 (4×4)"], ["20", "20 (4×5)"],
+          ["25", "25 (5×5)"], ["30", "30 (5×6)"]
+        ];
+      } else if (state.cat === "fretboard") {
+        opts = [["3", "3 Boards"], ["4", "4 Boards"], ["5", "5 Boards"], ["6", "6 Boards"]];
+      } else if (state.cat === "piano") {
+        opts = [["4", "4 Keys"], ["6", "6 Keys"], ["8", "8 Keys"], ["10", "10 Keys"]];
+      } else {
+        opts = [["3", "3 Sets"], ["4", "4 Sets"], ["5", "5 Sets"]];
+      }
+      sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      if (opts.some(([v]) => v === prev)) sel.value = prev;
+      else sel.value = opts[Math.min(1, opts.length - 1)][0];
+    }
+
+    function setExportBusy(busy, activeId, activeLabel) {
+      ["dlJpgBtn", "dlSvgBtn", "dlPdfBtn"].forEach((id) => { $(id).disabled = busy; });
+      if (busy && activeId && activeLabel) $(activeId).textContent = activeLabel;
+      else if (!busy) syncExportButtonLabels();
+    }
+
+    function collectSettings() {
+      const fields = {};
+      FIELD_IDS.forEach((id) => {
+        const el = $(id);
+        fields[id] = el.type === "checkbox" ? el.checked : el.value;
+      });
+      return {
+        cat: state.cat,
+        preset: state.preset,
+        fonts: { ...state.fonts },
+        fields,
+        marks: state.marks
+      };
+    }
+
+    function applySettings(data) {
+      if (!data || typeof data !== "object") return;
+      if (data.cat && CATEGORIES[data.cat]) state.cat = data.cat;
+      if (data.preset) state.preset = data.preset;
+      if (data.fonts && typeof data.fonts === "object") {
+        Object.keys(state.fonts).forEach((k) => {
+          if (data.fonts[k] === "serif" || data.fonts[k] === "sans") state.fonts[k] = data.fonts[k];
+        });
+      }
+      if (data.marks && typeof data.marks === "object") state.marks = data.marks;
+      renderCategoryButtons();
+      syncDensityOptions();
+      if (data.fields && typeof data.fields === "object") {
+        FIELD_IDS.forEach((id) => {
+          if (!(id in data.fields)) return;
+          const el = $(id);
+          if (el.type === "checkbox") el.checked = Boolean(data.fields[id]);
+          else el.value = data.fields[id];
+        });
+      }
+      if ($("twoUp").checked) $("orientation").value = "landscape";
+      syncFontToggles();
+      syncColorSwatches();
+      syncDependentControls();
+      updateAll(false);
+    }
+
+    function autoSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(collectSettings()));
+      } catch (e) {}
+    }
+
+    function getBasePortraitMm() {
+      const [w0, h0] = PAPER_MM[$("paperSize").value] || PAPER_MM.A4;
+      return [Math.min(w0, h0), Math.max(w0, h0)];
+    }
+
+    function getPageDimsMm() {
+      const [w0, h0] = PAPER_MM[$("paperSize").value] || PAPER_MM.A4;
+      if ($("twoUp").checked) return [Math.max(w0, h0), Math.min(w0, h0)];
+      return $("orientation").value === "landscape"
+        ? [Math.max(w0, h0), Math.min(w0, h0)]
+        : [Math.min(w0, h0), Math.max(w0, h0)];
+    }
+
+    function escapeXml(s) {
+      return String(s).replace(/[<>&'"]/g, (c) => ({
+        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+      }[c]));
+    }
+
+    function getHeaderForPage(pageNumber) {
+      const firstOn = $("firstTitleOn").checked;
+      const allSame = $("allPagesSameOn").checked;
+      const otherOn = $("otherTitleOn").checked;
+
+      if (pageNumber === 1) {
+        if (!firstOn) return { show: false, title: "", sub: "", titleFont: "serif", subFont: "sans" };
+        return {
+          show: true,
+          title: $("firstTitle").value.trim(),
+          sub: $("firstSub").value.trim(),
+          titleFont: state.fonts.firstTitleFont,
+          subFont: state.fonts.firstSubFont
+        };
+      }
+      if (otherOn) {
+        return {
+          show: true,
+          title: $("otherTitle").value.trim(),
+          sub: $("otherSub").value.trim(),
+          titleFont: state.fonts.otherTitleFont,
+          subFont: state.fonts.otherSubFont
+        };
+      }
+      if (allSame && firstOn) {
+        return {
+          show: true,
+          title: $("firstTitle").value.trim(),
+          sub: $("firstSub").value.trim(),
+          titleFont: state.fonts.firstTitleFont,
+          subFont: state.fonts.firstSubFont
+        };
+      }
+      return { show: false, title: "", sub: "", titleFont: "serif", subFont: "sans" };
+    }
+
+    function getInstrumentSpec() {
+      const p = state.preset;
+      if (p.includes("Ukulele")) return { strings: 4, frets: p.includes("12") ? 12 : 5 };
+      if (p.includes("Bass 5")) return { strings: 5, frets: p.includes("12") ? 12 : 5 };
+      if (p.includes("Bass")) return { strings: 4, frets: p.includes("12") ? 12 : 5 };
+      if (p.includes("15-Fr")) return { strings: 6, frets: 15 };
+      if (p.includes("12-Fr") || p === "Fret+Notes") return { strings: 6, frets: 12 };
+      if (p === "1-Octave") return { octaves: 1 };
+      if (p === "2-Octave") return { octaves: 2 };
+      if (p === "3-Octave") return { octaves: 3 };
+      return { strings: 6, frets: 5 };
+    }
+
+    function getMarkData(key) {
+      if (!state.marks[key]) state.marks[key] = { title: "", dots: {}, top: {}, keys: {} };
+      return state.marks[key];
+    }
+
+    function applyQuickFillPreset(mode) {
+      state.marks = {};
+      if (mode === "blank") {
+        updateAll();
+        return;
+      }
+
+      if (mode.startsWith("guitar_") || mode === "uke_basic") {
+        state.cat = "chords";
+        state.preset = mode === "uke_basic" ? "Ukulele 4-Str" : "Guitar 6-Str";
+        renderCategoryButtons();
+        syncDensityOptions();
+        const list = QUICK_CHORDS[mode] || [];
+        $("density").value = list.length > 16 ? "20" : "16";
+        $("firstTitle").value =
+          mode === "guitar_open" ? "Guitar Essential Open Chords" :
+          mode === "guitar_barre" ? "Guitar Barre Chords (E & A Shapes)" :
+          mode === "guitar_jazz" ? "Guitar Jazz 7th Chords" : "Ukulele Essential Chords";
+        $("firstSub").value = mode === "uke_basic" ? "Standard Tuning (GCEA)" : "Standard Tuning (EADGBE)";
+
+        list.forEach((ch, idx) => {
+          const m = getMarkData(`p1_i${idx}`);
+          m.title = ch.name;
+          if (ch.base && ch.base > 1) m.baseFret = ch.base;
+          if (ch.barre) m.barre = ch.barre;
+          ch.frets.forEach((fr, sIdx) => {
+            if (fr === -1) m.top[sIdx] = "x";
+            else if (fr === 0) m.top[sIdx] = "o";
+            else m.dots[`${sIdx}_${fr}`] = (ch.roots && ch.roots.includes(sIdx)) ? "root" : "dot";
+          });
+        });
+      } else if (mode.startsWith("piano_")) {
+        state.cat = "piano";
+        state.preset = "2-Octave";
+        renderCategoryButtons();
+        syncDensityOptions();
+        $("density").value = "8";
+        const list = QUICK_CHORDS[mode] || [];
+        $("firstTitle").value = mode === "piano_major" ? "Piano Major Triads" : "Piano Minor Triads";
+        $("firstSub").value = "2-Octave Keyboard Reference";
+        list.forEach((ch, idx) => {
+          const m = getMarkData(`p1_i${idx}`);
+          m.title = ch.name;
+          ch.keys.forEach((k, ki) => { m.keys[k] = ki === 0 ? "root" : "dot"; });
+        });
+      } else if (mode === "scale_pent" || mode === "scale_cmaj") {
+        state.cat = "fretboard";
+        state.preset = "Guitar 12-Fr";
+        renderCategoryButtons();
+        syncDensityOptions();
+        $("density").value = "3";
+        const isPent = mode === "scale_pent";
+        const scaleSet = isPent ? new Set([9, 0, 2, 4, 7]) : new Set([0, 2, 4, 5, 7, 9, 11]);
+        const rootNote = isPent ? 9 : 0;
+        $("firstTitle").value = isPent ? "A Minor Pentatonic Scale" : "C Major Scale (Fretboard Map)";
+        $("firstSub").value = "12-Fret Guitar Diagram · Standard Tuning";
+
+        const m0 = getMarkData("p1_i0");
+        m0.title = isPent ? "Full Neck (A = Root)" : "Full Neck (C = Root)";
+        for (let s = 0; s < 6; s++) {
+          for (let f = 0; f <= 12; f++) {
+            const note = (GUITAR_TUNING[s] + f) % 12;
+            if (scaleSet.has(note)) {
+              m0.dots[`${s}_${f}`] = note === rootNote ? "root" : "dot";
+            }
+          }
+        }
+      }
+
+      syncDependentControls();
+      updateAll();
+      $("statusBadge").textContent = "Quick Fill applied";
+    }
+
+    // --- SVG Rendering Engines (Chords, Fretboard, Piano, Combo) ---
+
+    function renderChordBoxSvg(x, y, w, h, strings, frets, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive) {
+      const m = state.marks[keyId] || { title: "", dots: {}, top: {} };
+      const baseFret = m.baseFret || startFret;
+      const titleZone = h * 0.21;
+      const topMarkZone = h * 0.13;
+      const gridTop = y + titleZone + topMarkZone;
+      const gridH = h - titleZone - topMarkZone - h * 0.04;
+      const sidePad = w * 0.14;
+      const gridLeft = x + sidePad;
+      const gridW = w - sidePad * 2;
+      const colW = gridW / (strings - 1);
+      const rowH = gridH / frets;
+      const thinW = (strokeW * 0.72).toFixed(3);
+      const nutW = (strokeW * 2.4).toFixed(3);
+      const dotR = Math.min(colW * 0.34, rowH * 0.34);
+
+      const parts = [];
+
+      // Title
+      const titleText = m.title || "";
+      if (titleText) {
+        parts.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + titleZone * 0.85).toFixed(2)}" text-anchor="middle" font-size="${(h * 0.14).toFixed(2)}" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(titleText)}</text>`);
+      } else if (showLabels) {
+        // Subtle blank underline for handwritten chord name
+        const ulW = gridW * 0.72;
+        parts.push(`<line x1="${(x + w / 2 - ulW / 2).toFixed(2)}" y1="${(y + titleZone * 0.88).toFixed(2)}" x2="${(x + w / 2 + ulW / 2).toFixed(2)}" y2="${(y + titleZone * 0.88).toFixed(2)}" stroke="${color}" stroke-opacity="0.28" stroke-width="${(strokeW * 0.45).toFixed(3)}"/>`);
+      }
+
+      if (interactive) {
+        parts.push(`<rect data-hit="title" data-key="${keyId}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${titleZone.toFixed(2)}" fill="transparent"/>`);
+      }
+
+      // Nut or Fret Position Indicator
+      if (baseFret === 1) {
+        parts.push(`<line x1="${(gridLeft - strokeW * 0.35).toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${(gridLeft + gridW + strokeW * 0.35).toFixed(2)}" y2="${gridTop.toFixed(2)}" stroke="${color}" stroke-width="${nutW}" stroke-linecap="butt"/>`);
+      } else {
+        parts.push(`<line x1="${gridLeft.toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${(gridLeft + gridW).toFixed(2)}" y2="${gridTop.toFixed(2)}" stroke="${color}" stroke-width="${thinW}" stroke-linecap="square"/>`);
+        if (showLabels) {
+          const fx = leftHanded ? (gridLeft + gridW + w * 0.04) : (gridLeft - w * 0.04);
+          const anchor = leftHanded ? "start" : "end";
+          parts.push(`<text x="${fx.toFixed(2)}" y="${(gridTop + rowH * 0.68).toFixed(2)}" text-anchor="${anchor}" font-size="${(rowH * 0.56).toFixed(2)}" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${baseFret}fr</text>`);
+        }
+      }
+
+      // Horizontal frets
+      for (let f = 1; f <= frets; f++) {
+        const fy = gridTop + f * rowH;
+        parts.push(`<line x1="${gridLeft.toFixed(2)}" y1="${fy.toFixed(2)}" x2="${(gridLeft + gridW).toFixed(2)}" y2="${fy.toFixed(2)}" stroke="${color}" stroke-width="${thinW}" stroke-linecap="square"/>`);
+      }
+
+      // Vertical strings
+      for (let s = 0; s < strings; s++) {
+        const sx = gridLeft + s * colW;
+        parts.push(`<line x1="${sx.toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${sx.toFixed(2)}" y2="${(gridTop + gridH).toFixed(2)}" stroke="${color}" stroke-width="${thinW}" stroke-linecap="square"/>`);
+      }
+
+      // Barre bar if present
+      if (m.barre) {
+        const sA = leftHanded ? (strings - 1 - m.barre.to) : m.barre.from;
+        const sB = leftHanded ? (strings - 1 - m.barre.from) : m.barre.to;
+        const bx1 = gridLeft + sA * colW;
+        const bx2 = gridLeft + sB * colW;
+        const by = gridTop + (m.barre.fret - 0.5) * rowH;
+        parts.push(`<line x1="${bx1.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx2.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${color}" stroke-width="${(dotR * 1.75).toFixed(2)}" stroke-linecap="round"/>`);
+      }
+
+      // Top Open (O) / Mute (X) marks & interactive hitboxes
+      const topCy = gridTop - topMarkZone * 0.52;
+      const markR = Math.min(colW * 0.25, topMarkZone * 0.30);
+      for (let s = 0; s < strings; s++) {
+        const logicalS = leftHanded ? (strings - 1 - s) : s;
+        const sx = gridLeft + s * colW;
+        const tVal = m.top && m.top[logicalS];
+        if (tVal === "o") {
+          parts.push(`<circle cx="${sx.toFixed(2)}" cy="${topCy.toFixed(2)}" r="${markR.toFixed(2)}" fill="none" stroke="${color}" stroke-width="${(strokeW * 0.72).toFixed(3)}"/>`);
+        } else if (tVal === "x") {
+          parts.push(`<g stroke="${color}" stroke-width="${(strokeW * 0.75).toFixed(3)}" stroke-linecap="round">
+            <line x1="${(sx - markR).toFixed(2)}" y1="${(topCy - markR).toFixed(2)}" x2="${(sx + markR).toFixed(2)}" y2="${(topCy + markR).toFixed(2)}"/>
+            <line x1="${(sx + markR).toFixed(2)}" y1="${(topCy - markR).toFixed(2)}" x2="${(sx - markR).toFixed(2)}" y2="${(topCy + markR).toFixed(2)}"/>
+          </g>`);
+        }
+        if (interactive) {
+          parts.push(`<rect data-hit="top" data-key="${keyId}" data-s="${logicalS}" x="${(sx - colW * 0.45).toFixed(2)}" y="${(gridTop - topMarkZone).toFixed(2)}" width="${(colW * 0.9).toFixed(2)}" height="${topMarkZone.toFixed(2)}" fill="transparent"/>`);
+        }
+      }
+
+      // Finger dots & fret hitboxes
+      for (let s = 0; s < strings; s++) {
+        const logicalS = leftHanded ? (strings - 1 - s) : s;
+        const sx = gridLeft + s * colW;
+        for (let f = 1; f <= frets; f++) {
+          const cy = gridTop + (f - 0.5) * rowH;
+          const dVal = m.dots && m.dots[`${logicalS}_${f}`];
+          if (dVal === "dot") {
+            parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${dotR.toFixed(2)}" fill="${color}"/>`);
+          } else if (dVal === "root") {
+            parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 1.15).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 1.1).toFixed(3)}"/>`);
+            parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 0.55).toFixed(2)}" fill="${color}"/>`);
+          }
+          if (interactive) {
+            parts.push(`<rect data-hit="fret" data-key="${keyId}" data-s="${logicalS}" data-f="${f}" x="${(sx - colW * 0.46).toFixed(2)}" y="${(gridTop + (f - 1) * rowH).toFixed(2)}" width="${(colW * 0.92).toFixed(2)}" height="${rowH.toFixed(2)}" fill="transparent"/>`);
+          }
+        }
+      }
+
+      return parts.join("");
+    }
+
+    function renderFretboardSvg(x, y, w, h, strings, frets, leftHanded, showLabels, color, strokeW, keyId, interactive) {
+      const m = state.marks[keyId] || { title: "", dots: {} };
+      const titleH = m.title ? 4.2 : 0;
+      const numH = showLabels ? 4.2 : 1.0;
+      const openPad = 5.2;
+      const boardLeft = leftHanded ? x : x + openPad;
+      const boardW = w - openPad;
+      const boardTop = y + titleH;
+      const boardH = Math.max(10, h - titleH - numH);
+      const rowH = boardH / (strings - 1);
+      const fretW = boardW / frets;
+      const thinW = (strokeW * 0.72).toFixed(3);
+      const nutW = (strokeW * 2.6).toFixed(3);
+      const dotR = Math.min(rowH * 0.36, fretW * 0.30);
+
+      const parts = [];
+
+      if (m.title) {
+        parts.push(`<text x="${x.toFixed(2)}" y="${(y + 2.8).toFixed(2)}" font-size="3.1" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(m.title)}</text>`);
+      }
+      if (interactive) {
+        parts.push(`<rect data-hit="title" data-key="${keyId}" x="${x.toFixed(2)}" y="${(y - 1.5).toFixed(2)}" width="${(w * 0.45).toFixed(2)}" height="5.2" fill="transparent"/>`);
+      }
+
+      // Authentic inlay dots (3, 5, 7, 9, 12 double, 15)
+      const singleInlays = [3, 5, 7, 9, 15];
+      const inlayR = Math.min(rowH * 0.24, fretW * 0.16);
+      for (let f = 1; f <= frets; f++) {
+        const fxCenter = leftHanded
+          ? boardLeft + boardW - (f - 0.5) * fretW
+          : boardLeft + (f - 0.5) * fretW;
+        if (singleInlays.includes(f)) {
+          parts.push(`<circle cx="${fxCenter.toFixed(2)}" cy="${(boardTop + boardH / 2).toFixed(2)}" r="${inlayR.toFixed(2)}" fill="${color}" fill-opacity="0.16"/>`);
+        } else if (f === 12) {
+          parts.push(`<circle cx="${fxCenter.toFixed(2)}" cy="${(boardTop + boardH * 0.28).toFixed(2)}" r="${inlayR.toFixed(2)}" fill="${color}" fill-opacity="0.16"/>`);
+          parts.push(`<circle cx="${fxCenter.toFixed(2)}" cy="${(boardTop + boardH * 0.72).toFixed(2)}" r="${inlayR.toFixed(2)}" fill="${color}" fill-opacity="0.16"/>`);
+        }
+      }
+
+      // Horizontal strings (top = high E [strings-1], bottom = low E [0])
+      for (let s = 0; s < strings; s++) {
+        const sy = boardTop + s * rowH;
+        parts.push(`<line x1="${boardLeft.toFixed(2)}" y1="${sy.toFixed(2)}" x2="${(boardLeft + boardW).toFixed(2)}" y2="${sy.toFixed(2)}" stroke="${color}" stroke-width="${thinW}"/>`);
+      }
+
+      // Vertical fret wires + heavy Nut
+      for (let f = 0; f <= frets; f++) {
+        const fx = leftHanded ? (boardLeft + boardW - f * fretW) : (boardLeft + f * fretW);
+        parts.push(`<line x1="${fx.toFixed(2)}" y1="${boardTop.toFixed(2)}" x2="${fx.toFixed(2)}" y2="${(boardTop + boardH).toFixed(2)}" stroke="${color}" stroke-width="${f === 0 ? nutW : thinW}" stroke-linecap="square"/>`);
+      }
+
+      // Fret numbers
+      if (showLabels) {
+        const markedFrets = [3, 5, 7, 9, 12, 15];
+        markedFrets.forEach((f) => {
+          if (f > frets) return;
+          const fxCenter = leftHanded
+            ? boardLeft + boardW - (f - 0.5) * fretW
+            : boardLeft + (f - 0.5) * fretW;
+          parts.push(`<text x="${fxCenter.toFixed(2)}" y="${(boardTop + boardH + 3.4).toFixed(2)}" text-anchor="middle" font-size="2.35" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}" fill-opacity="0.72">${f}</text>`);
+        });
+      }
+
+      // Dots & interactive cells (sIdx: 0 = bottom/low string, strings-1 = top/high string)
+      for (let row = 0; row < strings; row++) {
+        const logicalS = strings - 1 - row;
+        const sy = boardTop + row * rowH;
+        for (let f = 0; f <= frets; f++) {
+          const cx = f === 0
+            ? (leftHanded ? boardLeft + boardW + openPad * 0.52 : boardLeft - openPad * 0.52)
+            : (leftHanded ? boardLeft + boardW - (f - 0.5) * fretW : boardLeft + (f - 0.5) * fretW);
+          const dVal = m.dots && m.dots[`${logicalS}_${f}`];
+          if (dVal === "dot") {
+            parts.push(`<circle cx="${cx.toFixed(2)}" cy="${sy.toFixed(2)}" r="${dotR.toFixed(2)}" fill="${color}"/>`);
+          } else if (dVal === "root") {
+            parts.push(`<circle cx="${cx.toFixed(2)}" cy="${sy.toFixed(2)}" r="${(dotR * 1.15).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 1.1).toFixed(3)}"/>`);
+            parts.push(`<circle cx="${cx.toFixed(2)}" cy="${sy.toFixed(2)}" r="${(dotR * 0.52).toFixed(2)}" fill="${color}"/>`);
+          }
+          if (interactive) {
+            const hw = f === 0 ? openPad * 0.9 : fretW * 0.92;
+            parts.push(`<rect data-hit="fret" data-key="${keyId}" data-s="${logicalS}" data-f="${f}" x="${(cx - hw / 2).toFixed(2)}" y="${(sy - rowH * 0.46).toFixed(2)}" width="${hw.toFixed(2)}" height="${(rowH * 0.92).toFixed(2)}" fill="transparent"/>`);
+          }
+        }
+      }
+
+      return parts.join("");
+    }
+
+    function renderPianoSvg(x, y, w, h, octaves, showLabels, color, strokeW, keyId, interactive) {
+      const m = state.marks[keyId] || { title: "", keys: {} };
+      const titleH = showLabels || m.title ? 4.4 : 0;
+      const kbTop = y + titleH;
+      const kbH = Math.max(10, h - titleH);
+      const totalWhite = octaves * 7;
+      const kw = w / totalWhite;
+      const bkW = kw * 0.58;
+      const bkH = kbH * 0.61;
+      const thinW = (strokeW * 0.72).toFixed(3);
+
+      // Authentic asymmetrical black-key offsets within each octave
+      const WHITE_SEMIS = [0, 2, 4, 5, 7, 9, 11];
+      const BLACK_DEFS = [
+        { semi: 1, off: 0.66 },
+        { semi: 3, off: 1.76 },
+        { semi: 6, off: 3.64 },
+        { semi: 8, off: 4.71 },
+        { semi: 10, off: 5.78 }
+      ];
+
+      const parts = [];
+
+      if (m.title) {
+        parts.push(`<text x="${x.toFixed(2)}" y="${(y + 3.1).toFixed(2)}" font-size="3.1" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(m.title)}</text>`);
+      } else if (showLabels) {
+        parts.push(`<line x1="${x.toFixed(2)}" y1="${(y + 3.2).toFixed(2)}" x2="${(x + Math.min(36, w * 0.35)).toFixed(2)}" y2="${(y + 3.2).toFixed(2)}" stroke="${color}" stroke-opacity="0.28" stroke-width="${(strokeW * 0.45).toFixed(3)}"/>`);
+      }
+      if (interactive) {
+        parts.push(`<rect data-hit="title" data-key="${keyId}" x="${x.toFixed(2)}" y="${(y - 1).toFixed(2)}" width="${(w * 0.5).toFixed(2)}" height="4.8" fill="transparent"/>`);
+      }
+
+      // White keys
+      const dotR = Math.min(kw * 0.28, kbH * 0.13);
+      for (let oct = 0; oct < octaves; oct++) {
+        for (let wi = 0; wi < 7; wi++) {
+          const kx = x + (oct * 7 + wi) * kw;
+          const semi = oct * 12 + WHITE_SEMIS[wi];
+          const kVal = m.keys && m.keys[semi];
+          parts.push(`<rect x="${kx.toFixed(2)}" y="${kbTop.toFixed(2)}" width="${kw.toFixed(2)}" height="${kbH.toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${thinW}"/>`);
+          if (kVal === "dot") {
+            parts.push(`<circle cx="${(kx + kw / 2).toFixed(2)}" cy="${(kbTop + kbH * 0.80).toFixed(2)}" r="${dotR.toFixed(2)}" fill="${color}"/>`);
+          } else if (kVal === "root") {
+            parts.push(`<circle cx="${(kx + kw / 2).toFixed(2)}" cy="${(kbTop + kbH * 0.80).toFixed(2)}" r="${(dotR * 1.15).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 1.1).toFixed(3)}"/>`);
+            parts.push(`<circle cx="${(kx + kw / 2).toFixed(2)}" cy="${(kbTop + kbH * 0.80).toFixed(2)}" r="${(dotR * 0.52).toFixed(2)}" fill="${color}"/>`);
+          }
+          if (interactive) {
+            parts.push(`<rect data-hit="key" data-key="${keyId}" data-semi="${semi}" x="${kx.toFixed(2)}" y="${kbTop.toFixed(2)}" width="${kw.toFixed(2)}" height="${kbH.toFixed(2)}" fill="transparent"/>`);
+          }
+        }
+      }
+
+      // Black keys (drawn on top)
+      const bkDotR = Math.min(bkW * 0.30, bkH * 0.14);
+      for (let oct = 0; oct < octaves; oct++) {
+        BLACK_DEFS.forEach(({ semi: relSemi, off }) => {
+          const bx = x + (oct * 7 + off) * kw;
+          const semi = oct * 12 + relSemi;
+          const kVal = m.keys && m.keys[semi];
+          parts.push(`<rect x="${bx.toFixed(2)}" y="${kbTop.toFixed(2)}" width="${bkW.toFixed(2)}" height="${bkH.toFixed(2)}" rx="0.4" ry="0.4" fill="${color}"/>`);
+          if (kVal === "dot") {
+            parts.push(`<circle cx="${(bx + bkW / 2).toFixed(2)}" cy="${(kbTop + bkH * 0.78).toFixed(2)}" r="${bkDotR.toFixed(2)}" fill="#ffffff"/>`);
+          } else if (kVal === "root") {
+            parts.push(`<circle cx="${(bx + bkW / 2).toFixed(2)}" cy="${(kbTop + bkH * 0.78).toFixed(2)}" r="${(bkDotR * 1.15).toFixed(2)}" fill="#ffffff"/>`);
+            parts.push(`<circle cx="${(bx + bkW / 2).toFixed(2)}" cy="${(kbTop + bkH * 0.78).toFixed(2)}" r="${(bkDotR * 0.48).toFixed(2)}" fill="${color}"/>`);
+          }
+          if (interactive) {
+            parts.push(`<rect data-hit="key" data-key="${keyId}" data-semi="${semi}" x="${bx.toFixed(2)}" y="${kbTop.toFixed(2)}" width="${bkW.toFixed(2)}" height="${bkH.toFixed(2)}" fill="transparent"/>`);
+          }
+        });
+      }
+
+      return parts.join("");
+    }
+
+    function buildColumnSvg(pageNumber, widthMm, heightMm, twoUpSide, interactive) {
+      const header = getHeaderForPage(pageNumber);
+      const hasTitle = header.show && Boolean(header.title);
+      const hasSub = header.show && Boolean(header.sub);
+      const headerSlot = (hasTitle || hasSub) ? 17.5 : 0;
+
+      const marginLR = parseFloat($("marginLR").value);
+      const baseTop = parseFloat($("marginTop").value);
+      const marginBot = parseFloat($("marginBot").value);
+      const leftX = marginLR;
+      const rightX = widthMm - marginLR;
+      const usableW = rightX - leftX;
+
+      const top = baseTop + headerSlot;
+      const bot = marginBot + ($("pageNums").checked ? 7.5 : 0);
+      const bottomLimit = heightMm - bot;
+
+      const notesOn = $("notesBox").checked && ($("notesAllPages").checked || pageNumber === 1);
+      const isFretCombo = state.cat === "combo" && state.preset === "Fret+Notes";
+      const showNotes = notesOn || isFretCombo;
+
+      let contentBottom = bottomLimit;
+      let notesRect = null;
+      if (showNotes) {
+        const notesRatio = isFretCombo ? 0.34 : 0.19;
+        const notesGap = 7.5;
+        const notesH = Math.max(24, (bottomLimit - top) * notesRatio);
+        notesRect = { y: bottomLimit - notesH, h: notesH };
+        contentBottom = notesRect.y - notesGap;
+      }
+
+      const usableH = Math.max(30, contentBottom - top);
+      const color = $("lineColor").value;
+      const strokeW = parseFloat($("lineWeight").value);
+      const leftHanded = $("leftHanded").checked;
+      const showLabels = $("showLabels").checked;
+      const startFret = parseInt($("startFret").value, 10) || 1;
+      const density = parseInt($("density").value, 10) || 16;
+      const spec = getInstrumentSpec();
+
+      const parts = [];
+
+      // Header
+      if (hasTitle) {
+        parts.push(`<text x="${(widthMm / 2).toFixed(2)}" y="${(baseTop + 4.4).toFixed(2)}" text-anchor="middle" font-size="4.8" font-weight="700" data-font-style="${header.titleFont}" font-family="${escapeXml(FONT_STACKS[header.titleFont])}" fill="${color}">${escapeXml(header.title)}</text>`);
+      }
+      if (hasSub) {
+        parts.push(`<text x="${rightX.toFixed(2)}" y="${(baseTop + 10.6).toFixed(2)}" text-anchor="end" font-size="2.95" font-weight="600" data-font-style="${header.subFont}" font-family="${escapeXml(FONT_STACKS[header.subFont])}" fill="${color}" fill-opacity="0.88">${escapeXml(header.sub)}</text>`);
+      }
+
+      let countText = "";
+
+      if (state.cat === "chords") {
+        const gridMap = { 12: [3, 4], 16: [4, 4], 20: [4, 5], 25: [5, 5], 30: [5, 6] };
+        let [cols, rows] = gridMap[density] || [4, 4];
+        if (widthMm > heightMm) [cols, rows] = [rows, cols];
+
+        const gapX = Math.max(3.5, usableW * 0.032);
+        const gapY = Math.max(4.5, usableH * 0.032);
+        const cellW = (usableW - gapX * (cols - 1)) / cols;
+        const cellH = (usableH - gapY * (rows - 1)) / rows;
+        // Maintain classic vertical chord box proportions (aspect ~ 0.72..0.82)
+        const boxW = Math.min(cellW, cellH * 0.80);
+        const boxH = Math.min(cellH, boxW / 0.74);
+        const effGapX = cols > 1 ? (usableW - boxW * cols) / (cols - 1) : 0;
+        const effGapY = rows > 1 ? (usableH - boxH * rows) / (rows - 1) : 0;
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const bx = leftX + c * (boxW + effGapX);
+            const by = top + r * (boxH + effGapY);
+            const keyId = `p${pageNumber}_i${idx++}`;
+            parts.push(renderChordBoxSvg(bx, by, boxW, boxH, spec.strings, 5, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive));
+          }
+        }
+        countText = `${cols * rows} boxes/p`;
+      } else if (state.cat === "fretboard") {
+        const count = Math.max(2, Math.min(6, density));
+        const boardH = Math.min(34, (usableH - (count - 1) * 8) / count);
+        const gapY = count > 1 ? (usableH - boardH * count) / (count - 1) : 0;
+        for (let i = 0; i < count; i++) {
+          const by = top + i * (boardH + gapY);
+          const keyId = `p${pageNumber}_i${i}`;
+          parts.push(renderFretboardSvg(leftX, by, usableW, boardH, spec.strings, spec.frets, leftHanded, showLabels, color, strokeW, keyId, interactive));
+        }
+        countText = `${count} fretboards/p`;
+      } else if (state.cat === "piano") {
+        const count = Math.max(2, Math.min(10, density));
+        const cols = spec.octaves === 1 ? 2 : 1;
+        const rows = Math.ceil(count / cols);
+        const gapX = cols > 1 ? 10 : 0;
+        const kbW = (usableW - gapX * (cols - 1)) / cols;
+        const maxKbH = spec.octaves === 3 ? 28 : (spec.octaves === 2 ? 32 : 34);
+        const kbH = Math.min(maxKbH, (usableH - (rows - 1) * 7) / rows);
+        const gapY = rows > 1 ? (usableH - kbH * rows) / (rows - 1) : 0;
+
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (idx >= count) break;
+            const kx = leftX + c * (kbW + gapX);
+            const ky = top + r * (kbH + gapY);
+            const keyId = `p${pageNumber}_i${idx++}`;
+            parts.push(renderPianoSvg(kx, ky, kbW, kbH, spec.octaves, showLabels, color, strokeW, keyId, interactive));
+          }
+        }
+        countText = `${count} keyboards/p`;
+      } else {
+        // Combo layouts
+        if (state.preset === "Fret+Notes") {
+          const count = 2;
+          const boardH = Math.min(38, (usableH - 12) / 2);
+          const gapY = Math.max(8, usableH - boardH * 2);
+          for (let i = 0; i < count; i++) {
+            parts.push(renderFretboardSvg(leftX, top + i * (boardH + gapY), usableW, boardH, 6, 12, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${i}`, interactive));
+          }
+          countText = "2 fretboards + Notes";
+        } else {
+          const sets = Math.max(3, Math.min(5, density));
+          const setH = (usableH - (sets - 1) * 7) / sets;
+          const gapY = sets > 1 ? (usableH - setH * sets) / (sets - 1) : 0;
+          let boxIdx = 0;
+
+          for (let s = 0; s < sets; s++) {
+            const sy = top + s * (setH + gapY);
+            const boxesPerSet = 4;
+            const boxH = Math.min(setH * 0.56, 26);
+            const boxW = boxH * 0.78;
+            const bGap = (usableW - boxW * boxesPerSet) / (boxesPerSet - 1);
+
+            for (let b = 0; b < boxesPerSet; b++) {
+              const bx = leftX + b * (boxW + bGap);
+              parts.push(renderChordBoxSvg(bx, sy, boxW, boxH, 6, 5, startFret, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${boxIdx++}`, interactive));
+            }
+
+            if (state.preset === "Chords+Lyrics") {
+              const ly1 = sy + boxH + (setH - boxH) * 0.42;
+              const ly2 = sy + boxH + (setH - boxH) * 0.85;
+              parts.push(`<line x1="${leftX.toFixed(2)}" y1="${ly1.toFixed(2)}" x2="${rightX.toFixed(2)}" y2="${ly1.toFixed(2)}" stroke="${color}" stroke-opacity="0.45" stroke-width="0.22" stroke-dasharray="1.2,1.2"/>`);
+              parts.push(`<line x1="${leftX.toFixed(2)}" y1="${ly2.toFixed(2)}" x2="${rightX.toFixed(2)}" y2="${ly2.toFixed(2)}" stroke="${color}" stroke-opacity="0.45" stroke-width="0.22" stroke-dasharray="1.2,1.2"/>`);
+            } else {
+              // Chords + 6-String TAB (4 bars)
+              const tabTop = sy + boxH + 3.2;
+              const tabH = Math.max(8, Math.min(12.5, setH - boxH - 4.0));
+              const dy = tabH / 5;
+              const tabW = (strokeW * 0.68).toFixed(3);
+              for (let l = 0; l < 6; l++) {
+                const ly = tabTop + l * dy;
+                parts.push(`<line x1="${leftX.toFixed(2)}" y1="${ly.toFixed(2)}" x2="${rightX.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="${color}" stroke-width="${tabW}"/>`);
+              }
+              parts.push(`<line x1="${leftX.toFixed(2)}" y1="${tabTop.toFixed(2)}" x2="${leftX.toFixed(2)}" y2="${(tabTop + tabH).toFixed(2)}" stroke="${color}" stroke-width="${strokeW.toFixed(3)}" stroke-linecap="square"/>`);
+              for (let bar = 1; bar <= 4; bar++) {
+                const barX = leftX + ((rightX - leftX) * bar) / 4;
+                parts.push(`<line x1="${barX.toFixed(2)}" y1="${tabTop.toFixed(2)}" x2="${barX.toFixed(2)}" y2="${(tabTop + tabH).toFixed(2)}" stroke="${color}" stroke-width="${tabW}" stroke-linecap="square"/>`);
+              }
+            }
+          }
+          countText = `${sets} combo rows/p`;
+        }
+      }
+
+      // Ultra-thin 0.3 pt border-only Notes Box
+      if (notesRect) {
+        parts.push(`<rect x="${leftX.toFixed(2)}" y="${notesRect.y.toFixed(2)}" width="${usableW.toFixed(2)}" height="${notesRect.h.toFixed(2)}" rx="1.2" ry="1.2" fill="none" stroke="${color}" stroke-opacity="0.52" stroke-width="0.210"/>`);
+      }
+
+      if ($("pageNums").checked) {
+        const isLeft2Up = twoUpSide === "left";
+        const px = isLeft2Up ? leftX : rightX;
+        const anchor = isLeft2Up ? "start" : "end";
+        parts.push(`<text x="${px.toFixed(2)}" y="${(heightMm - 6.0).toFixed(2)}" text-anchor="${anchor}" font-size="3.1" font-weight="600" data-font-style="sans" fill="${color}" fill-opacity="0.78">${pageNumber}</text>`);
+      }
+
+      return { svg: parts.join(""), countText };
+    }
+
+    function renderSvg(sheetIndex, interactive = false) {
+      const [wMm, hMm] = getPageDimsMm();
+      const twoUp = $("twoUp").checked;
+      const gutter = twoUp ? (parseFloat($("gutter").value) || 0) : 0;
+      const color = $("lineColor").value;
+      const strokeW = parseFloat($("lineWeight").value);
+
+      let inner = "";
+      let countText = "";
+
+      if (twoUp) {
+        const [srcW, srcH] = getBasePortraitMm();
+        const slotW = Math.max(20, (wMm - gutter) / 2);
+        const slotH = hMm;
+        const scale = Math.min(slotW / srcW, slotH / srcH);
+        const drawW = srcW * scale;
+        const drawH = srcH * scale;
+        const offY = (hMm - drawH) / 2;
+        const leftOffX = (slotW - drawW) / 2;
+        const rightOffX = slotW + gutter + (slotW - drawW) / 2;
+
+        const leftRes = buildColumnSvg(sheetIndex * 2 - 1, srcW, srcH, "left", interactive);
+        const rightRes = buildColumnSvg(sheetIndex * 2, srcW, srcH, "right", interactive);
+        countText = leftRes.countText;
+
+        inner += `<g data-tx="${leftOffX.toFixed(4)}" data-ty="${offY.toFixed(4)}" data-scale="${scale.toFixed(6)}" transform="translate(${leftOffX.toFixed(3)},${offY.toFixed(3)}) scale(${scale.toFixed(5)})">${leftRes.svg}</g>`;
+        inner += `<g data-tx="${rightOffX.toFixed(4)}" data-ty="${offY.toFixed(4)}" data-scale="${scale.toFixed(6)}" transform="translate(${rightOffX.toFixed(3)},${offY.toFixed(3)}) scale(${scale.toFixed(5)})">${rightRes.svg}</g>`;
+
+        if ($("foldLine").checked) {
+          inner += `<line x1="${(wMm / 2).toFixed(2)}" y1="4" x2="${(wMm / 2).toFixed(2)}" y2="${(hMm - 4).toFixed(2)}" stroke="${color}" stroke-opacity="0.55" stroke-width="${(strokeW * 0.45).toFixed(3)}" stroke-dasharray="1.1,1.1"/>`;
+        }
+      } else {
+        const res = buildColumnSvg(sheetIndex, wMm, hMm, "single", interactive);
+        inner += res.svg;
+        countText = res.countText;
+      }
+
+      return {
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wMm} ${hMm}" width="${wMm}mm" height="${hMm}mm" preserveAspectRatio="xMidYMid meet" font-family="${escapeXml(FONT_STACKS.sans)}"><rect width="${wMm}" height="${hMm}" fill="#ffffff"/>${inner}</svg>`,
+        countText
+      };
+    }
+
+    function computeDisplaySize(wMm, hMm) {
+      const scrollEl = $("canvasScroll");
+      const availW = Math.max(220, scrollEl.clientWidth - 38);
+      const availH = Math.max(220, scrollEl.clientHeight - 38);
+      const aspect = wMm / hMm;
+
+      if (state.zoomMode === "fit" || window.innerWidth <= 900) {
+        let dispW = availW;
+        let dispH = dispW / aspect;
+        if (window.innerWidth > 900 && dispH > availH) {
+          dispH = availH;
+          dispW = dispH * aspect;
+        }
+        return { dispW, dispH };
+      }
+
+      const scale = state.zoomMode === "125" ? 1.25 : 1.0;
+      const basePxW = wMm * 3.7795275591;
+      return { dispW: basePxW * scale, dispH: (basePxW * scale) / aspect };
+    }
+
+    function syncFontToggles() {
+      document.querySelectorAll(".font-toggle").forEach((box) => {
+        const key = box.dataset.target;
+        const activeFont = state.fonts[key];
+        box.querySelectorAll("button").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.font === activeFont);
+        });
+      });
+      $("firstTitle").style.fontFamily = FONT_STACKS[state.fonts.firstTitleFont];
+      $("firstSub").style.fontFamily = FONT_STACKS[state.fonts.firstSubFont];
+      $("otherTitle").style.fontFamily = FONT_STACKS[state.fonts.otherTitleFont];
+      $("otherSub").style.fontFamily = FONT_STACKS[state.fonts.otherSubFont];
+    }
+
+    function syncColorSwatches() {
+      const cur = $("lineColor").value.toLowerCase();
+      document.querySelectorAll("[data-color]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.color.toLowerCase() === cur);
+      });
+    }
+
+    function updateAll(save = true) {
+      syncDependentControls();
+      const [wMm, hMm] = getPageDimsMm();
+      $("printPageStyle").textContent = `@page { size: ${wMm}mm ${hMm}mm; margin: 0; }`;
+
+      const sheets = Math.max(1, Math.min(20, parseInt($("pages").value, 10) || 1));
+      $("pages").value = String(sheets);
+      syncExportButtonLabels();
+
+      $("gutterVal").textContent = `${$("gutter").value} mm`;
+      $("lrVal").textContent = $("marginLR").value;
+      $("topVal").textContent = $("marginTop").value;
+      $("botVal").textContent = $("marginBot").value;
+
+      const twoUp = $("twoUp").checked;
+      const totalPages = twoUp ? sheets * 2 : sheets;
+      $("pageLabel").textContent = `${sheets} ${sheets === 1 ? "sheet" : "sheets"} · ${totalPages} ${totalPages === 1 ? "page" : "pages"}`;
+
+      const scrollEl = $("canvasScroll");
+      scrollEl.classList.toggle("fit-mode", state.zoomMode === "fit");
+
+      const { dispW, dispH } = computeDisplaySize(wMm, hMm);
+      const stage = $("sheetStage");
+      stage.innerHTML = "";
+
+      let metaCount = "";
+      for (let s = 1; s <= sheets; s++) {
+        const frame = document.createElement("div");
+        frame.className = "sheet-frame";
+        frame.style.width = `${Math.floor(dispW)}px`;
+        frame.style.height = `${Math.floor(dispH)}px`;
+        const res = renderSvg(s, true);
+        if (s === 1) metaCount = res.countText;
+        frame.innerHTML = res.svg;
+        stage.appendChild(frame);
+      }
+
+      $("metaLabel").textContent = `${$("paperSize").value} · ${wMm} × ${hMm} mm · ${metaCount}${twoUp ? " · 2-Up" : ""}`;
+      $("zoomFit").classList.toggle("active", state.zoomMode === "fit");
+      $("zoom100").classList.toggle("active", state.zoomMode === "100");
+      $("zoom125").classList.toggle("active", state.zoomMode === "125");
+
+      if (save) autoSave();
+    }
+
+    function renderCategoryButtons() {
+      const tabs = $("catTabs");
+      tabs.innerHTML = "";
+      Object.keys(CATEGORIES).forEach((k) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = CATEGORIES[k].label;
+        btn.className = `cat-tab ${state.cat === k ? "active" : ""}`;
+        btn.onclick = () => {
+          state.cat = k;
+          state.preset = CATEGORIES[k].items[0];
+          state.marks = {};
+          $("quickFill").value = "blank";
+          renderCategoryButtons();
+          syncDensityOptions();
+          updateAll();
+        };
+        tabs.appendChild(btn);
+      });
+
+      const preBox = $("presetButtons");
+      preBox.innerHTML = "";
+      CATEGORIES[state.cat].items.forEach((name) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = name;
+        btn.className = `preset-chip ${state.preset === name ? "active" : ""}`;
+        btn.onclick = () => {
+          state.preset = name;
+          state.marks = {};
+          $("quickFill").value = "blank";
+          renderCategoryButtons();
+          updateAll();
+        };
+        preBox.appendChild(btn);
+      });
+    }
+
+    // --- Interactive Click-to-Mark Delegation on Preview Stage ---
+    $("sheetStage").addEventListener("click", (e) => {
+      const hit = e.target.closest("[data-hit]");
+      if (!hit) return;
+      const type = hit.getAttribute("data-hit");
+      const key = hit.getAttribute("data-key");
+      const m = getMarkData(key);
+
+      if (type === "fret") {
+        const s = hit.getAttribute("data-s");
+        const f = hit.getAttribute("data-f");
+        const cell = `${s}_${f}`;
+        const cur = m.dots[cell];
+        if (!cur) m.dots[cell] = "dot";
+        else if (cur === "dot") m.dots[cell] = "root";
+        else delete m.dots[cell];
+      } else if (type === "top") {
+        const s = hit.getAttribute("data-s");
+        const cur = m.top[s];
+        if (!cur) m.top[s] = "o";
+        else if (cur === "o") m.top[s] = "x";
+        else delete m.top[s];
+      } else if (type === "key") {
+        const semi = hit.getAttribute("data-semi");
+        const cur = m.keys[semi];
+        if (!cur) m.keys[semi] = "dot";
+        else if (cur === "dot") m.keys[semi] = "root";
+        else delete m.keys[semi];
+      } else if (type === "title") {
+        const next = window.prompt("Diagram title (leave empty to clear):", m.title || "");
+        if (next === null) return;
+        m.title = next.trim();
+      }
+
+      updateAll();
+    });
+
+    // --- Export Engine (300dpi JPG / Clean Vector SVG / Vector PDF + /api/font) ---
+
+    function hasNonWinAnsi(str) {
+      return /[^\x20-\x7E\xA0-\xFF]/.test(str);
+    }
+
+    function extractTextDrawInfo(tEl) {
+      const grp = tEl.closest("g[data-scale]");
+      const tx = grp ? parseFloat(grp.getAttribute("data-tx") || "0") : 0;
+      const ty = grp ? parseFloat(grp.getAttribute("data-ty") || "0") : 0;
+      const scale = grp ? parseFloat(grp.getAttribute("data-scale") || "1") : 1;
+      const x = parseFloat(tEl.getAttribute("x") || "0");
+      const y = parseFloat(tEl.getAttribute("y") || "0");
+      const fsMm = parseFloat(tEl.getAttribute("font-size") || "3");
+      const weight = tEl.getAttribute("font-weight") || "600";
+      const anchor = tEl.getAttribute("text-anchor") || "start";
+      const fill = tEl.getAttribute("fill") || "#111111";
+      const opacity = parseFloat(tEl.getAttribute("fill-opacity") || "1");
+      const fontStyle = tEl.getAttribute("data-font-style") || "sans";
+      const text = tEl.textContent || "";
+      return { text, x: tx + x * scale, y: ty + y * scale, fsMm: fsMm * scale, weight, anchor, fill, opacity, fontStyle };
+    }
+
+    function blendHexWithWhite(hex, opacity) {
+      const clean = (hex || "#111111").replace("#", "");
+      const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.padEnd(6, "0");
+      const r0 = parseInt(full.slice(0, 2), 16) || 0;
+      const g0 = parseInt(full.slice(2, 4), 16) || 0;
+      const b0 = parseInt(full.slice(4, 6), 16) || 0;
+      const a = Math.max(0, Math.min(1, opacity));
+      return [Math.round(r0 * a + 255 * (1 - a)), Math.round(g0 * a + 255 * (1 - a)), Math.round(b0 * a + 255 * (1 - a))];
+    }
+
+    function detectGoogleFontFamily(text, isSerif) {
+      if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(text)) return isSerif ? "Noto Serif KR" : "Noto Sans KR";
+      if (/[\u3040-\u30FF\u31F0-\u31FF]/.test(text)) return isSerif ? "Noto Serif JP" : "Noto Sans JP";
+      if (/[\u4E00-\u9FFF]/.test(text)) return isSerif ? "Noto Serif SC" : "Noto Sans SC";
+      if (/[\u0600-\u06FF]/.test(text)) return "Noto Sans Arabic";
+      if (/[\u0E00-\u0E7F]/.test(text)) return "Noto Sans Thai";
+      if (/[\u0900-\u097F]/.test(text)) return "Noto Sans Devanagari";
+      if (/[\u0590-\u05FF]/.test(text)) return "Noto Sans Hebrew";
+      return isSerif ? "Noto Serif" : "Noto Sans";
+    }
+
+    function uint8ToBase64(bytes) {
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    async function fetchSubsetFontBase64(family, weight, chars) {
+      const sorted = Array.from(new Set(Array.from(chars))).sort().join("");
+      const cacheKey = `${family}|${weight}|${sorted}`;
+      if (fontSubsetCache.has(cacheKey)) return fontSubsetCache.get(cacheKey);
+      const apiUrl = `/api/font?family=${encodeURIComponent(family)}&weight=${encodeURIComponent(weight)}&text=${encodeURIComponent(sorted)}`;
+      const res = await fetch(apiUrl);
+      if (!res.ok) throw new Error(`Font API ${res.status}`);
+      const buf = await res.arrayBuffer();
+      const b64 = uint8ToBase64(new Uint8Array(buf));
+      fontSubsetCache.set(cacheKey, b64);
+      return b64;
+    }
+
+    async function svgToJpgBlob(svgMarkup, wMm, hMm) {
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) {}
+      }
+      const MAX_PIXELS = 16000000;
+      let pxW = Math.round((wMm / 25.4) * 300);
+      let pxH = Math.round((hMm / 25.4) * 300);
+      if (pxW * pxH > MAX_PIXELS) {
+        const ratio = Math.sqrt(MAX_PIXELS / (pxW * pxH));
+        pxW = Math.floor(pxW * ratio);
+        pxH = Math.floor(pxH * ratio);
+      }
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(svgMarkup, "image/svg+xml");
+      const svgEl = doc.documentElement;
+      const canvasTexts = [];
+      svgEl.querySelectorAll("text").forEach((tEl) => {
+        if (hasNonWinAnsi(tEl.textContent || "")) {
+          canvasTexts.push(extractTextDrawInfo(tEl));
+          tEl.remove();
+        }
+      });
+
+      svgEl.setAttribute("width", String(pxW));
+      svgEl.setAttribute("height", String(pxH));
+      const cleanSvg = new XMLSerializer().serializeToString(svgEl);
+
+      return new Promise((resolve, reject) => {
+        const svgBlob = new Blob([cleanSvg], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = pxW;
+            canvas.height = pxH;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, pxW, pxH);
+            ctx.drawImage(img, 0, 0, pxW, pxH);
+            URL.revokeObjectURL(url);
+
+            const scaleX = pxW / wMm;
+            const scaleY = pxH / hMm;
+            for (const item of canvasTexts) {
+              ctx.save();
+              ctx.fillStyle = item.fill;
+              ctx.globalAlpha = item.opacity;
+              const fontStack = item.fontStyle === "serif" ? FONT_STACKS.serif : FONT_STACKS.sans;
+              ctx.font = `${item.weight} ${(item.fsMm * scaleY).toFixed(2)}px ${fontStack}`;
+              ctx.textAlign = item.anchor === "middle" ? "center" : (item.anchor === "end" ? "right" : "left");
+              ctx.textBaseline = "alphabetic";
+              ctx.fillText(item.text, item.x * scaleX, item.y * scaleY);
+              ctx.restore();
+            }
+
+            canvas.toBlob((jpgBlob) => {
+              canvas.width = 0; canvas.height = 0;
+              if (jpgBlob) resolve(jpgBlob);
+              else reject(new Error("JPG failed"));
+            }, "image/jpeg", 0.92);
+          } catch (err) {
+            URL.revokeObjectURL(url);
+            reject(err);
+          }
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("SVG load failed")); };
+        img.src = url;
+      });
+    }
+
+    async function exportJpg() {
+      const sheets = Math.max(1, Math.min(20, parseInt($("pages").value, 10) || 1));
+      const [wMm, hMm] = getPageDimsMm();
+      const prefix = getExportFilePrefix();
+      setExportBusy(true, "dlJpgBtn", sheets > 1 ? `JPG 1/${sheets}` : "JPG...");
+      $("statusBadge").textContent = "Rendering 300dpi JPG...";
+      try {
+        if (sheets === 1) {
+          const blob = await svgToJpgBlob(renderSvg(1, false).svg, wMm, hMm);
+          downloadBlob(blob, `${prefix}.jpg`);
+          $("statusBadge").textContent = "JPG exported (300dpi)";
+        } else {
+          const zip = new JSZip();
+          for (let s = 1; s <= sheets; s++) {
+            $("dlJpgBtn").textContent = `JPG ${s}/${sheets}`;
+            const blob = await svgToJpgBlob(renderSvg(s, false).svg, wMm, hMm);
+            zip.file(`sheet-${String(s).padStart(2, "0")}.jpg`, blob);
+          }
+          downloadBlob(await zip.generateAsync({ type: "blob" }), `${prefix}-jpg.zip`);
+          $("statusBadge").textContent = `JPG ZIP exported (${sheets})`;
+        }
+      } catch (err) {
+        console.error(err);
+        alert("JPG export failed.");
+      } finally {
+        setExportBusy(false);
+      }
+    }
+
+    async function exportSvg() {
+      const sheets = Math.max(1, Math.min(20, parseInt($("pages").value, 10) || 1));
+      const prefix = getExportFilePrefix();
+      setExportBusy(true, "dlSvgBtn", "SVG...");
+      try {
+        const parser = new DOMParser();
+        const serializer = new XMLSerializer();
+        const svgDocs = [];
+        const fontRequests = new Map();
+
+        for (let s = 1; s <= sheets; s++) {
+          const raw = renderSvg(s, false).svg;
+          const doc = parser.parseFromString(raw, "image/svg+xml");
+          const svgEl = doc.documentElement;
+          const taggedTexts = [];
+          svgEl.querySelectorAll("text").forEach((tEl) => {
+            const txt = tEl.textContent || "";
+            if (!hasNonWinAnsi(txt)) return;
+            const isSerif = tEl.getAttribute("data-font-style") === "serif";
+            const fw = parseInt(tEl.getAttribute("font-weight") || "700", 10);
+            const weight = fw >= 700 ? "700" : (fw >= 500 ? "600" : "400");
+            const gFamily = detectGoogleFontFamily(txt, isSerif);
+            const reqKey = `${gFamily}|${weight}`;
+            if (!fontRequests.has(reqKey)) fontRequests.set(reqKey, new Set());
+            for (const ch of txt) fontRequests.get(reqKey).add(ch);
+            taggedTexts.push({ tEl, reqKey, weight, isSerif, gFamily });
+          });
+          svgDocs.push({ raw, doc, svgEl, taggedTexts });
+        }
+
+        const fontFaceCss = [];
+        const registeredFonts = new Map();
+        if (fontRequests.size > 0) {
+          $("statusBadge").textContent = "Embedding SVG font...";
+          let idx = 0;
+          for (const [reqKey, charSet] of fontRequests.entries()) {
+            const [gFamily, weight] = reqKey.split("|");
+            try {
+              const b64 = await fetchSubsetFontBase64(gFamily, weight, Array.from(charSet).join(""));
+              const svgFontName = `svgfont${idx++}`;
+              registeredFonts.set(reqKey, svgFontName);
+              fontFaceCss.push(`@font-face{font-family:'${svgFontName}';src:url('data:font/ttf;base64,${b64}') format('truetype');font-weight:${weight};font-style:normal;}`);
+            } catch (_) {}
+          }
+        }
+
+        const finalSvgs = svgDocs.map(({ raw, doc, svgEl, taggedTexts }) => {
+          if (taggedTexts.length === 0 || fontFaceCss.length === 0) return raw;
+          const SVG_NS = "http://www.w3.org/2000/svg";
+          const defs = doc.createElementNS(SVG_NS, "defs");
+          const style = doc.createElementNS(SVG_NS, "style");
+          style.setAttribute("type", "text/css");
+          style.textContent = fontFaceCss.join("\n");
+          defs.appendChild(style);
+          svgEl.insertBefore(defs, svgEl.firstChild);
+
+          taggedTexts.forEach(({ tEl, reqKey, weight, isSerif, gFamily }) => {
+            const mapped = registeredFonts.get(reqKey);
+            const fallback = isSerif
+              ? `'${gFamily}', 'AppleMyungjo', Georgia, serif`
+              : `'${gFamily}', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
+            tEl.setAttribute("font-weight", weight);
+            tEl.setAttribute("font-family", mapped ? `'${mapped}', ${fallback}` : fallback);
+          });
+          return serializer.serializeToString(svgEl);
+        });
+
+        if (sheets === 1 || typeof JSZip === "undefined") {
+          downloadBlob(new Blob([finalSvgs[0]], { type: "image/svg+xml;charset=utf-8" }), `${prefix}.svg`);
+          $("statusBadge").textContent = "SVG exported";
+        } else {
+          const zip = new JSZip();
+          for (let s = 0; s < finalSvgs.length; s++) {
+            zip.file(`sheet-${String(s + 1).padStart(2, "0")}.svg`, finalSvgs[s]);
+          }
+          downloadBlob(await zip.generateAsync({ type: "blob" }), `${prefix}-svg.zip`);
+          $("statusBadge").textContent = `SVG ZIP exported (${sheets})`;
+        }
+      } catch (err) {
+        console.error(err);
+        alert("SVG export failed.");
+      } finally {
+        setExportBusy(false);
+      }
+    }
+
+    async function exportPdf() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert("PDF engine is still loading.");
+        return;
+      }
+      const sheets = Math.max(1, Math.min(20, parseInt($("pages").value, 10) || 1));
+      const [wMm, hMm] = getPageDimsMm();
+      const prefix = getExportFilePrefix();
+      const orient = wMm > hMm ? "l" : "p";
+
+      setExportBusy(true, "dlPdfBtn", "PDF...");
+      $("statusBadge").textContent = "Building Vector PDF...";
+
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed; left:-99999px; top:-99999px; width:0; height:0; overflow:hidden; visibility:hidden; pointer-events:none;";
+      document.body.appendChild(host);
+
+      try {
+        const parser = new DOMParser();
+        const svgNodes = [];
+        const pageUnicodeTexts = [];
+        const fontRequests = new Map();
+
+        for (let s = 1; s <= sheets; s++) {
+          const parsed = parser.parseFromString(renderSvg(s, false).svg, "image/svg+xml");
+          const svgEl = document.importNode(parsed.documentElement, true);
+          svgEl.setAttribute("font-family", "helvetica");
+          host.appendChild(svgEl);
+
+          const unicodeItems = [];
+          svgEl.querySelectorAll("text").forEach((tEl) => {
+            const txt = tEl.textContent || "";
+            const isSerif = tEl.getAttribute("data-font-style") === "serif";
+            if (hasNonWinAnsi(txt)) {
+              const info = extractTextDrawInfo(tEl);
+              const fw = parseInt(info.weight || "700", 10);
+              const weight = fw >= 700 ? "700" : (fw >= 500 ? "600" : "400");
+              const gFamily = detectGoogleFontFamily(txt, isSerif);
+              const reqKey = `${gFamily}|${weight}`;
+              if (!fontRequests.has(reqKey)) fontRequests.set(reqKey, new Set());
+              for (const ch of txt) fontRequests.get(reqKey).add(ch);
+              unicodeItems.push({ ...info, reqKey });
+              tEl.remove();
+            } else {
+              tEl.setAttribute("font-family", isSerif ? "times" : "helvetica");
+            }
+          });
+          svgNodes.push(svgEl);
+          pageUnicodeTexts.push(unicodeItems);
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: orient, unit: "mm", format: [wMm, hMm], compress: true });
+
+        const registeredFonts = new Map();
+        if (fontRequests.size > 0) {
+          $("statusBadge").textContent = "Loading subset font...";
+          for (const [reqKey, charSet] of fontRequests.entries()) {
+            const [gFamily, weight] = reqKey.split("|");
+            try {
+              const b64 = await fetchSubsetFontBase64(gFamily, weight, Array.from(charSet).join(""));
+              const weightName = weight === "700" ? "Bold" : (weight === "600" ? "SemiBold" : "Regular");
+              const pdfName = `${gFamily.replace(/\s+/g, "")}-${weightName}`;
+              doc.addFileToVFS(`${pdfName}.ttf`, b64);
+              doc.addFont(`${pdfName}.ttf`, pdfName, "normal");
+              registeredFonts.set(reqKey, pdfName);
+            } catch (_) {}
+          }
+        }
+
+        for (let i = 0; i < svgNodes.length; i++) {
+          if (i > 0) doc.addPage([wMm, hMm], orient);
+          const svgEl = svgNodes[i];
+          if (typeof doc.svg === "function") {
+            await doc.svg(svgEl, { x: 0, y: 0, width: wMm, height: hMm });
+          } else if (window.svg2pdf && typeof window.svg2pdf.svg2pdf === "function") {
+            await window.svg2pdf.svg2pdf(svgEl, doc, { x: 0, y: 0, width: wMm, height: hMm });
+          } else {
+            throw new Error("svg2pdf not loaded");
+          }
+
+          for (const item of pageUnicodeTexts[i]) {
+            const mapped = registeredFonts.get(item.reqKey);
+            if (!mapped) continue;
+            const [r, g, b] = blendHexWithWhite(item.fill, item.opacity);
+            doc.setFont(mapped, "normal");
+            doc.setFontSize(item.fsMm * 2.83464567);
+            doc.setTextColor(r, g, b);
+            const align = item.anchor === "middle" ? "center" : (item.anchor === "end" ? "right" : "left");
+            doc.text(item.text, item.x, item.y, { align });
+          }
+        }
+
+        downloadBlob(doc.output("blob"), `${prefix}.pdf`);
+        $("statusBadge").textContent = `Vector PDF exported (${sheets}p)`;
+      } catch (err) {
+        console.error(err);
+        alert("PDF export failed.");
+      } finally {
+        document.body.removeChild(host);
+        setExportBusy(false);
+      }
+    }
+
+    // --- Event bindings ---
+
+    document.querySelectorAll(".font-toggle").forEach((box) => {
+      const key = box.dataset.target;
+      box.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.fonts[key] = btn.dataset.font;
+          syncFontToggles();
+          updateAll();
+        });
+      });
+    });
+
+    $("quickFill").addEventListener("change", () => applyQuickFillPreset($("quickFill").value));
+    $("clearMarksBtn").onclick = () => {
+      state.marks = {};
+      $("quickFill").value = "blank";
+      updateAll();
+      $("statusBadge").textContent = "Marks cleared";
+    };
+
+    $("allPagesSameOn").addEventListener("change", () => {
+      if ($("allPagesSameOn").checked) $("otherTitleOn").checked = false;
+      updateAll();
+    });
+
+    $("otherTitleOn").addEventListener("change", () => {
+      if ($("otherTitleOn").checked) $("allPagesSameOn").checked = false;
+      updateAll();
+    });
+
+    $("twoUp").addEventListener("change", () => {
+      if ($("twoUp").checked) {
+        state.prevOrientBeforeTwoUp = $("orientation").value;
+        $("orientation").value = "landscape";
+      } else {
+        $("orientation").value = state.prevOrientBeforeTwoUp || "portrait";
+      }
+      updateAll();
+    });
+
+    document.querySelectorAll("input, select").forEach((el) => {
+      if (["allPagesSameOn", "otherTitleOn", "twoUp", "quickFill", "loadPresetInput"].includes(el.id)) return;
+      if (el.id === "lineColor") {
+        el.addEventListener("input", () => { syncColorSwatches(); updateAll(); });
+      } else {
+        el.addEventListener("input", () => updateAll());
+      }
+      el.addEventListener("change", () => updateAll());
+    });
+
+    document.querySelectorAll("[data-color]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("lineColor").value = btn.dataset.color;
+        syncColorSwatches();
+        updateAll();
+      });
+    });
+
+    $("sheetsMinus").onclick = () => {
+      $("pages").value = String(Math.max(1, (parseInt($("pages").value, 10) || 1) - 1));
+      updateAll();
+    };
+    $("sheetsPlus").onclick = () => {
+      $("pages").value = String(Math.min(20, (parseInt($("pages").value, 10) || 1) + 1));
+      updateAll();
+    };
+
+    $("savePresetBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(collectSettings(), null, 2)], { type: "application/json" });
+      downloadBlob(blob, `chord-diagram-preset-${timestampStr()}.json`);
+      $("statusBadge").textContent = "Preset saved";
+    };
+
+    $("loadPresetBtn").onclick = () => $("loadPresetInput").click();
+    $("loadPresetInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          applySettings(JSON.parse(String(reader.result)));
+          autoSave();
+          $("statusBadge").textContent = "Preset loaded";
+        } catch (err) {
+          alert("Invalid preset JSON file.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    $("dlJpgBtn").onclick = exportJpg;
+    $("dlSvgBtn").onclick = exportSvg;
+    $("dlPdfBtn").onclick = exportPdf;
+
+    $("zoomFit").onclick = () => { state.zoomMode = "fit"; updateAll(false); };
+    $("zoom100").onclick = () => { state.zoomMode = "100"; updateAll(false); };
+    $("zoom125").onclick = () => { state.zoomMode = "125"; updateAll(false); };
+
+    $("resetBtn").onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    };
+
+    new ResizeObserver(() => updateAll(false)).observe($("canvasScroll"));
+    renderCategoryButtons();
+    syncDensityOptions();
+    syncFontToggles();
+    syncDependentControls();
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) applySettings(JSON.parse(saved));
+      else updateAll(false);
+    } catch (e) {
+      updateAll(false);
+    }
+  </script>
+</body>
+</html>

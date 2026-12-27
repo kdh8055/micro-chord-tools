@@ -2411,6 +2411,46 @@
     } catch (e) {
       updateAll(false);
     }
+
+        // Apply URL query parameters from SEO landing pages (overrides localStorage only when present)
+    function applyUrlParams() {
+      const q = new URLSearchParams(window.location.search);
+      if (!q.toString()) return;
+
+      const qf = q.get("quickFill");
+      if (qf && qf !== "blank") {
+        $("quickFill").value = qf;
+        applyQuickFillPreset(qf);
+      } else {
+        const cat = q.get("cat");
+        const preset = q.get("preset");
+        if (cat && CATEGORIES[cat]) {
+          state.cat = cat;
+          state.preset = (preset && CATEGORIES[cat].items.includes(preset))
+            ? preset
+            : CATEGORIES[cat].items[0];
+          state.marks = {};
+          renderCategoryButtons();
+          syncDensityOptions();
+        }
+      }
+
+      if (q.get("density")) $("density").value = q.get("density");
+      if (q.get("orient")) $("orientation").value = q.get("orient");
+      if (q.get("paper")) $("paperSize").value = q.get("paper");
+      if (q.get("left") === "1") $("leftHanded").checked = true;
+      if (q.get("notes") === "1") $("notesBox").checked = true;
+      if (q.get("twoUp") === "1") {
+        $("twoUp").checked = true;
+        $("orientation").value = "landscape";
+      }
+
+      syncDependentControls();
+      updateAll(false);
+    }
+
+    applyUrlParams();
+
   </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Workers
+name: Build SEO Pages & Deploy to Cloudflare Workers
 
 on:
   push:
@@ -15,6 +15,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Python & Generate SEO Pages
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run generate_pages.py
+        run: python3 generate_pages.py
 
       - name: Deploy with Wrangler
         uses: cloudflare/wrangler-action@v3

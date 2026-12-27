@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 BASE_URL = "https://micro-chord-tools.kdh8055.workers.dev"
 SISTER_SHEET_URL = "https://micro-sheet-tools.kdh8055.workers.dev"
-GUMROAD_URL = "https://kdhorizon20.gumroad.com/"
+GUMROAD_URL = "https://kdhorizon20.gumroad.com/l/ibuisn"
 
 PAGES = [
     # --- Guitar Chords ---

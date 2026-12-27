@@ -464,6 +464,14 @@
 
     .btn-pdf:hover:not(:disabled) { filter: brightness(1.08); }
 
+    .export-hint {
+      font-size: 9.5px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.3;
+      margin: -1px 0 2px;
+    }
+
     .foot-links {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -600,6 +608,7 @@
     .sheet-frame svg { display: block; width: 100%; height: 100%; }
     .sheet-frame svg [data-hit] { cursor: pointer; }
     .sheet-frame svg [data-hit]:hover { fill: rgba(16, 185, 129, 0.14); }
+    .sheet-frame svg [data-hit="fret"][data-barre="1"]:hover { fill: rgba(248, 113, 113, 0.20); }
 
     @media (max-width: 900px) {
       html, body { height: auto; overflow: visible; }
@@ -608,13 +617,6 @@
       .sidebar-body { overflow: visible; }
       .canvas-scroll { overflow: visible; padding: 12px; }
       .sheet-stage { min-width: 0; width: 100%; }
-    }
-      .export-hint {
-      font-size: 9.5px;
-      color: var(--muted);
-      text-align: center;
-      line-height: 1.3;
-      margin: -1px 0 2px;
     }
   </style>
 </head>
@@ -688,7 +690,7 @@
             <label class="check"><input id="showLabels" type="checkbox" checked /> Labels / Fret Nos.</label>
           </div>
           <div class="interact-hint">
-            Click frets/keys on the sheet to toggle dots (● → ◉ Root → clear). Click above nut for ○ / ×, or click titles to rename.
+            Click frets/keys: ● → ◉ Root → clear · Right-click or Shift+click a chord fret: add/remove barre · Above nut: ○ / × · Title: rename.
           </div>
         </div>
 
@@ -933,12 +935,12 @@
         { name: "Em7", frets: [0, 2, 2, 0, 3, 0], roots: [0] }
       ],
       guitar_barre: [
-        { name: "F (E-Shape)", base: 1, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
-        { name: "Fm (Em-Shape)", base: 1, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
-        { name: "F7 (E7-Shape)", base: 1, frets: [1, 3, 1, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
-        { name: "Bb (A-Shape)", base: 1, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
-        { name: "Bbm (Am-Shape)", base: 1, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
-        { name: "Bb7 (A7-Shape)", base: 1, frets: [-1, 1, 3, 1, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "F (E)", base: 1, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Fm (Em)", base: 1, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "F7 (E7)", base: 1, frets: [1, 3, 1, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
+        { name: "Bb (A)", base: 1, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Bbm (Am)", base: 1, frets: [-1, 1, 3, 3, 2, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
+        { name: "Bb7 (A7)", base: 1, frets: [-1, 1, 3, 1, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
         { name: "G (3fr)", base: 3, frets: [1, 3, 3, 2, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
         { name: "Gm (3fr)", base: 3, frets: [1, 3, 3, 1, 1, 1], roots: [0, 5], barre: { fret: 1, from: 0, to: 5 } },
         { name: "C (3fr)", base: 3, frets: [-1, 1, 3, 3, 3, 1], roots: [1], barre: { fret: 1, from: 1, to: 5 } },
@@ -970,7 +972,7 @@
         { name: "F", frets: [2, 0, 1, 0], roots: [2] },
         { name: "Am", frets: [2, 0, 0, 0], roots: [3] },
         { name: "Dm", frets: [2, 2, 1, 0], roots: [1] },
-        { name: "Em", frets: [0, 4, 3, 2], roots: [2] },
+        { name: "Em", frets: [0, 4, 3, 2], roots: [1] },
         { name: "D", frets: [2, 2, 2, 0], roots: [1] },
         { name: "A", frets: [2, 1, 0, 0], roots: [3] },
         { name: "E7", frets: [1, 2, 0, 2], roots: [2] },
@@ -1230,6 +1232,7 @@
         state.preset = mode === "uke_basic" ? "Ukulele 4-Str" : "Guitar 6-Str";
         renderCategoryButtons();
         syncDensityOptions();
+        $("startFret").value = "1";
         const list = QUICK_CHORDS[mode] || [];
         $("density").value = list.length > 16 ? "20" : "16";
         $("firstTitle").value =
@@ -1241,8 +1244,8 @@
         list.forEach((ch, idx) => {
           const m = getMarkData(`p1_i${idx}`);
           m.title = ch.name;
-          if (ch.base && ch.base > 1) m.baseFret = ch.base;
-          if (ch.barre) m.barre = ch.barre;
+          m.baseFret = ch.base || 1;
+          if (ch.barre) m.barre = { ...ch.barre };
           ch.frets.forEach((fr, sIdx) => {
             if (fr === -1) m.top[sIdx] = "x";
             else if (fr === 0) m.top[sIdx] = "o";
@@ -1266,6 +1269,7 @@
       } else if (mode === "scale_pent" || mode === "scale_cmaj") {
         state.cat = "fretboard";
         state.preset = "Guitar 12-Fr";
+        if (!$("twoUp").checked) $("orientation").value = "landscape";
         renderCategoryButtons();
         syncDensityOptions();
         $("density").value = "3";
@@ -1294,14 +1298,16 @@
 
     // --- SVG Rendering Engines (Chords, Fretboard, Piano, Combo) ---
 
-    function renderChordBoxSvg(x, y, w, h, strings, frets, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive) {
+    function renderChordBoxSvg(x, y, w, h, strings, frets, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive, uniformWidePad = false) {
       const m = state.marks[keyId] || { title: "", dots: {}, top: {} };
       const baseFret = m.baseFret || startFret;
       const titleZone = h * 0.21;
       const topMarkZone = h * 0.13;
       const gridTop = y + titleZone + topMarkZone;
       const gridH = h - titleZone - topMarkZone - h * 0.04;
-      const sidePad = w * 0.14;
+      const sidePad = (uniformWidePad || baseFret > 1)
+        ? Math.min(w * 0.25, Math.max(w * 0.22, 5.4))
+        : (w * 0.14);
       const gridLeft = x + sidePad;
       const gridW = w - sidePad * 2;
       const colW = gridW / (strings - 1);
@@ -1312,29 +1318,34 @@
 
       const parts = [];
 
-      // Title
+      // Title (balanced size with dynamic shrink for longer chord names so neighbors never overlap)
       const titleText = m.title || "";
       if (titleText) {
-        parts.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + titleZone * 0.85).toFixed(2)}" text-anchor="middle" font-size="${(h * 0.14).toFixed(2)}" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(titleText)}</text>`);
+        const maxTitleW = w * 0.94;
+        const rawFs = h * 0.105;
+        const fitFs = Math.min(rawFs, maxTitleW / (titleText.length * 0.58));
+        const titleFs = Math.max(h * 0.052, fitFs);
+        parts.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + titleZone * 0.80).toFixed(2)}" text-anchor="middle" font-size="${titleFs.toFixed(2)}" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(titleText)}</text>`);
       } else if (showLabels) {
         // Subtle blank underline for handwritten chord name
         const ulW = gridW * 0.72;
-        parts.push(`<line x1="${(x + w / 2 - ulW / 2).toFixed(2)}" y1="${(y + titleZone * 0.88).toFixed(2)}" x2="${(x + w / 2 + ulW / 2).toFixed(2)}" y2="${(y + titleZone * 0.88).toFixed(2)}" stroke="${color}" stroke-opacity="0.28" stroke-width="${(strokeW * 0.45).toFixed(3)}"/>`);
+        parts.push(`<line x1="${(x + w / 2 - ulW / 2).toFixed(2)}" y1="${(y + titleZone * 0.86).toFixed(2)}" x2="${(x + w / 2 + ulW / 2).toFixed(2)}" y2="${(y + titleZone * 0.86).toFixed(2)}" stroke="${color}" stroke-opacity="0.28" stroke-width="${(strokeW * 0.45).toFixed(3)}"/>`);
       }
 
       if (interactive) {
         parts.push(`<rect data-hit="title" data-key="${keyId}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${titleZone.toFixed(2)}" fill="transparent"/>`);
       }
 
-      // Nut or Fret Position Indicator
+      // Nut or Fret Position Indicator (cleared outside rounded barre cap & root ring)
       if (baseFret === 1) {
         parts.push(`<line x1="${(gridLeft - strokeW * 0.35).toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${(gridLeft + gridW + strokeW * 0.35).toFixed(2)}" y2="${gridTop.toFixed(2)}" stroke="${color}" stroke-width="${nutW}" stroke-linecap="butt"/>`);
       } else {
         parts.push(`<line x1="${gridLeft.toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${(gridLeft + gridW).toFixed(2)}" y2="${gridTop.toFixed(2)}" stroke="${color}" stroke-width="${thinW}" stroke-linecap="square"/>`);
         if (showLabels) {
-          const fx = leftHanded ? (gridLeft + gridW + w * 0.04) : (gridLeft - w * 0.04);
+          const labelGap = Math.max(dotR * 1.15 + strokeW * 0.6 + 0.9, w * 0.048);
+          const fx = leftHanded ? (gridLeft + gridW + labelGap) : (gridLeft - labelGap);
           const anchor = leftHanded ? "start" : "end";
-          parts.push(`<text x="${fx.toFixed(2)}" y="${(gridTop + rowH * 0.68).toFixed(2)}" text-anchor="${anchor}" font-size="${(rowH * 0.56).toFixed(2)}" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${baseFret}fr</text>`);
+          parts.push(`<text x="${fx.toFixed(2)}" y="${(gridTop + rowH * 0.64).toFixed(2)}" text-anchor="${anchor}" font-size="${(rowH * 0.35).toFixed(2)}" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${baseFret}fr</text>`);
         }
       }
 
@@ -1350,14 +1361,14 @@
         parts.push(`<line x1="${sx.toFixed(2)}" y1="${gridTop.toFixed(2)}" x2="${sx.toFixed(2)}" y2="${(gridTop + gridH).toFixed(2)}" stroke="${color}" stroke-width="${thinW}" stroke-linecap="square"/>`);
       }
 
-      // Barre bar if present
+      // Barre bar if present (rounded pill sized to frame covered root markers cleanly)
       if (m.barre) {
         const sA = leftHanded ? (strings - 1 - m.barre.to) : m.barre.from;
         const sB = leftHanded ? (strings - 1 - m.barre.from) : m.barre.to;
         const bx1 = gridLeft + sA * colW;
         const bx2 = gridLeft + sB * colW;
         const by = gridTop + (m.barre.fret - 0.5) * rowH;
-        parts.push(`<line x1="${bx1.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx2.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${color}" stroke-width="${(dotR * 1.75).toFixed(2)}" stroke-linecap="round"/>`);
+        parts.push(`<line x1="${bx1.toFixed(2)}" y1="${by.toFixed(2)}" x2="${bx2.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${color}" stroke-width="${(dotR * 1.94).toFixed(2)}" stroke-linecap="round"/>`);
       }
 
       // Top Open (O) / Mute (X) marks & interactive hitboxes
@@ -1387,14 +1398,25 @@
         for (let f = 1; f <= frets; f++) {
           const cy = gridTop + (f - 0.5) * rowH;
           const dVal = m.dots && m.dots[`${logicalS}_${f}`];
-          if (dVal === "dot") {
+          const inBarre = Boolean(m.barre && f === m.barre.fret && logicalS >= m.barre.from && logicalS <= m.barre.to);
+          if (dVal === "dot" && !inBarre) {
             parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${dotR.toFixed(2)}" fill="${color}"/>`);
           } else if (dVal === "root") {
-            parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 1.15).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 1.1).toFixed(3)}"/>`);
-            parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 0.55).toFixed(2)}" fill="${color}"/>`);
+            if (inBarre) {
+              // Fit root ring neatly inside the rounded barre bar height
+              parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 0.86).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 0.55).toFixed(3)}"/>`);
+              parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 0.42).toFixed(2)}" fill="${color}"/>`);
+            } else {
+              parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 1.15).toFixed(2)}" fill="#ffffff" stroke="${color}" stroke-width="${(strokeW * 1.1).toFixed(3)}"/>`);
+              parts.push(`<circle cx="${sx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(dotR * 0.55).toFixed(2)}" fill="${color}"/>`);
+            }
           }
           if (interactive) {
-            parts.push(`<rect data-hit="fret" data-key="${keyId}" data-s="${logicalS}" data-f="${f}" x="${(sx - colW * 0.46).toFixed(2)}" y="${(gridTop + (f - 1) * rowH).toFixed(2)}" width="${(colW * 0.92).toFixed(2)}" height="${rowH.toFixed(2)}" fill="transparent"/>`);
+            const barreAttr = inBarre ? ' data-barre="1"' : "";
+            const tip = inBarre
+              ? "<title>Click: toggle dot/root · Right-click or Shift+click: remove barre</title>"
+              : "<title>Click: toggle dot/root · Right-click or Shift+click: add barre</title>";
+            parts.push(`<rect data-hit="fret" data-kind="chord" data-key="${keyId}" data-s="${logicalS}" data-f="${f}" data-strings="${strings}"${barreAttr} x="${(sx - colW * 0.46).toFixed(2)}" y="${(gridTop + (f - 1) * rowH).toFixed(2)}" width="${(colW * 0.92).toFixed(2)}" height="${rowH.toFixed(2)}" fill="transparent">${tip}</rect>`);
           }
         }
       }
@@ -1404,26 +1426,43 @@
 
     function renderFretboardSvg(x, y, w, h, strings, frets, leftHanded, showLabels, color, strokeW, keyId, interactive) {
       const m = state.marks[keyId] || { title: "", dots: {} };
-      const titleH = m.title ? 4.2 : 0;
-      const numH = showLabels ? 4.2 : 1.0;
-      const openPad = 5.2;
+      const hasDots = Boolean(m.dots && Object.keys(m.dots).length > 0);
+      const openPad = hasDots ? 8.6 : 5.6;
       const boardLeft = leftHanded ? x : x + openPad;
       const boardW = w - openPad;
-      const boardTop = y + titleH;
-      const boardH = Math.max(10, h - titleH - numH);
-      const rowH = boardH / (strings - 1);
       const fretW = boardW / frets;
+
+      // Two-pass vertical clearance so titles, nut & fret numbers never collide with root dots
+      const titleFs = Math.min(3.1, Math.max(2.4, h * 0.085));
+      const numFs = Math.min(2.45, Math.max(2.0, h * 0.07));
+      const estTitleH = m.title ? (hasDots ? 6.0 : 4.8) : (hasDots ? 2.4 : 0);
+      const estNumH = showLabels ? (hasDots ? 6.0 : 4.2) : (hasDots ? 2.2 : 1.0);
+      const estBH = Math.max(10, h - estTitleH - estNumH);
+      const estDotR = Math.min((estBH / (strings - 1)) * 0.36, fretW * 0.30, 3.2);
+      const estRootR = estDotR * 1.15 + strokeW * 0.55;
+
+      const titleH = m.title
+        ? (hasDots ? (3.0 + titleFs * 0.25 + 1.5 + estRootR) : 5.0)
+        : (hasDots ? (estRootR + 0.8) : 0);
+      const numH = showLabels
+        ? (hasDots ? (estRootR + 1.3 + numFs * 0.78 + 0.6) : 4.2)
+        : (hasDots ? (estRootR + 0.8) : 1.0);
+      const boardTop = y + titleH;
+      const boardH = Math.max(8, h - titleH - numH);
+      const rowH = boardH / (strings - 1);
       const thinW = (strokeW * 0.72).toFixed(3);
       const nutW = (strokeW * 2.6).toFixed(3);
-      const dotR = Math.min(rowH * 0.36, fretW * 0.30);
+      const dotR = Math.min(rowH * 0.36, fretW * 0.30, 3.2);
+      const rootOuterR = dotR * 1.15 + strokeW * 0.55;
 
       const parts = [];
+      const titleX = leftHanded ? x : boardLeft;
 
       if (m.title) {
-        parts.push(`<text x="${x.toFixed(2)}" y="${(y + 2.8).toFixed(2)}" font-size="3.1" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(m.title)}</text>`);
+        parts.push(`<text x="${titleX.toFixed(2)}" y="${(y + 3.0).toFixed(2)}" font-size="${titleFs.toFixed(2)}" font-weight="700" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}">${escapeXml(m.title)}</text>`);
       }
       if (interactive) {
-        parts.push(`<rect data-hit="title" data-key="${keyId}" x="${x.toFixed(2)}" y="${(y - 1.5).toFixed(2)}" width="${(w * 0.45).toFixed(2)}" height="5.2" fill="transparent"/>`);
+        parts.push(`<rect data-hit="title" data-key="${keyId}" x="${titleX.toFixed(2)}" y="${(y - 1.2).toFixed(2)}" width="${(boardW * 0.48).toFixed(2)}" height="5.2" fill="transparent"/>`);
       }
 
       // Authentic inlay dots (3, 5, 7, 9, 12 double, 15)
@@ -1461,7 +1500,8 @@
           const fxCenter = leftHanded
             ? boardLeft + boardW - (f - 0.5) * fretW
             : boardLeft + (f - 0.5) * fretW;
-          parts.push(`<text x="${fxCenter.toFixed(2)}" y="${(boardTop + boardH + 3.4).toFixed(2)}" text-anchor="middle" font-size="2.35" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}" fill-opacity="0.72">${f}</text>`);
+          const numY = boardTop + boardH + (hasDots ? (rootOuterR + 1.3 + numFs * 0.78) : 3.4);
+          parts.push(`<text x="${fxCenter.toFixed(2)}" y="${numY.toFixed(2)}" text-anchor="middle" font-size="${numFs.toFixed(2)}" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}" fill-opacity="0.72">${f}</text>`);
         });
       }
 
@@ -1471,7 +1511,7 @@
         const sy = boardTop + row * rowH;
         for (let f = 0; f <= frets; f++) {
           const cx = f === 0
-            ? (leftHanded ? boardLeft + boardW + openPad * 0.52 : boardLeft - openPad * 0.52)
+            ? (leftHanded ? boardLeft + boardW + openPad * 0.56 : x + openPad * 0.44)
             : (leftHanded ? boardLeft + boardW - (f - 0.5) * fretW : boardLeft + (f - 0.5) * fretW);
           const dVal = m.dots && m.dots[`${logicalS}_${f}`];
           if (dVal === "dot") {
@@ -1632,19 +1672,28 @@
         const effGapX = cols > 1 ? (usableW - boxW * cols) / (cols - 1) : 0;
         const effGapY = rows > 1 ? (usableH - boxH * rows) / (rows - 1) : 0;
 
+        const totalBoxes = cols * rows;
+        let sheetHasHighPos = startFret > 1;
+        if (!sheetHasHighPos) {
+          for (let k = 0; k < totalBoxes; k++) {
+            const mk = state.marks[`p${pageNumber}_i${k}`];
+            if (mk && (mk.baseFret || 1) > 1) { sheetHasHighPos = true; break; }
+          }
+        }
         let idx = 0;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const bx = leftX + c * (boxW + effGapX);
             const by = top + r * (boxH + effGapY);
             const keyId = `p${pageNumber}_i${idx++}`;
-            parts.push(renderChordBoxSvg(bx, by, boxW, boxH, spec.strings, 5, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive));
+            parts.push(renderChordBoxSvg(bx, by, boxW, boxH, spec.strings, 5, startFret, leftHanded, showLabels, color, strokeW, keyId, interactive, sheetHasHighPos));
           }
         }
-        countText = `${cols * rows} boxes/p`;
+        countText = `${totalBoxes} boxes/p`;
       } else if (state.cat === "fretboard") {
         const count = Math.max(2, Math.min(6, density));
-        const boardH = Math.min(34, (usableH - (count - 1) * 8) / count);
+        const maxBH = count <= 3 ? 48 : (count === 4 ? 40 : 34);
+        const boardH = Math.min(maxBH, (usableH - (count - 1) * 6.5) / count);
         const gapY = count > 1 ? (usableH - boardH * count) / (count - 1) : 0;
         for (let i = 0; i < count; i++) {
           const by = top + i * (boardH + gapY);
@@ -1677,7 +1726,7 @@
         // Combo layouts
         if (state.preset === "Fret+Notes") {
           const count = 2;
-          const boardH = Math.min(38, (usableH - 12) / 2);
+          const boardH = Math.min(44, (usableH - 12) / 2);
           const gapY = Math.max(8, usableH - boardH * 2);
           for (let i = 0; i < count; i++) {
             parts.push(renderFretboardSvg(leftX, top + i * (boardH + gapY), usableW, boardH, 6, 12, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${i}`, interactive));
@@ -1687,6 +1736,13 @@
           const sets = Math.max(3, Math.min(5, density));
           const setH = (usableH - (sets - 1) * 7) / sets;
           const gapY = sets > 1 ? (usableH - setH * sets) / (sets - 1) : 0;
+          let comboHasHighPos = startFret > 1;
+          if (!comboHasHighPos) {
+            for (let k = 0; k < sets * 4; k++) {
+              const mk = state.marks[`p${pageNumber}_i${k}`];
+              if (mk && (mk.baseFret || 1) > 1) { comboHasHighPos = true; break; }
+            }
+          }
           let boxIdx = 0;
 
           for (let s = 0; s < sets; s++) {
@@ -1698,7 +1754,7 @@
 
             for (let b = 0; b < boxesPerSet; b++) {
               const bx = leftX + b * (boxW + bGap);
-              parts.push(renderChordBoxSvg(bx, sy, boxW, boxH, 6, 5, startFret, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${boxIdx++}`, interactive));
+              parts.push(renderChordBoxSvg(bx, sy, boxW, boxH, 6, 5, startFret, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${boxIdx++}`, interactive, comboHasHighPos));
             }
 
             if (state.preset === "Chords+Lyrics") {
@@ -1910,7 +1966,32 @@
       });
     }
 
+    function toggleBarreAt(hit) {
+      if (hit.getAttribute("data-kind") !== "chord") return false;
+      const key = hit.getAttribute("data-key");
+      const s = parseInt(hit.getAttribute("data-s"), 10);
+      const f = parseInt(hit.getAttribute("data-f"), 10);
+      const strings = parseInt(hit.getAttribute("data-strings"), 10) || 6;
+      const m = getMarkData(key);
+      if (m.barre && m.barre.fret === f) {
+        delete m.barre;
+        $("statusBadge").textContent = "Barre removed";
+      } else {
+        m.barre = { fret: f, from: Math.min(s, strings - 1), to: strings - 1 };
+        $("statusBadge").textContent = `Barre set (fret ${f})`;
+      }
+      updateAll();
+      return true;
+    }
+
     // --- Interactive Click-to-Mark Delegation on Preview Stage ---
+    $("sheetStage").addEventListener("contextmenu", (e) => {
+      const hit = e.target.closest('[data-hit="fret"][data-kind="chord"]');
+      if (!hit) return;
+      e.preventDefault();
+      toggleBarreAt(hit);
+    });
+
     $("sheetStage").addEventListener("click", (e) => {
       const hit = e.target.closest("[data-hit]");
       if (!hit) return;
@@ -1919,6 +2000,7 @@
       const m = getMarkData(key);
 
       if (type === "fret") {
+        if (e.shiftKey && toggleBarreAt(hit)) return;
         const s = hit.getAttribute("data-s");
         const f = hit.getAttribute("data-f");
         const cell = `${s}_${f}`;

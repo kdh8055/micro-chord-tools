@@ -1424,29 +1424,30 @@
       return parts.join("");
     }
 
-    function renderFretboardSvg(x, y, w, h, strings, frets, leftHanded, showLabels, color, strokeW, keyId, interactive) {
+    function renderFretboardSvg(x, y, w, h, strings, frets, leftHanded, showLabels, color, strokeW, keyId, interactive, uniformTitleSpace = null) {
       const m = state.marks[keyId] || { title: "", dots: {} };
-      const hasDots = Boolean(m.dots && Object.keys(m.dots).length > 0);
-      const openPad = hasDots ? 8.6 : 5.6;
+      const reserveTitle = uniformTitleSpace !== null ? Boolean(uniformTitleSpace) : Boolean(m.title);
+      // Always reserve open-string & dot clearance so clicking dots/roots never resizes or shifts the neck
+      const openPad = 9.0;
       const boardLeft = leftHanded ? x : x + openPad;
       const boardW = w - openPad;
       const fretW = boardW / frets;
 
-      // Two-pass vertical clearance so titles, nut & fret numbers never collide with root dots
+      // Two-pass vertical clearance (independent of m.dots count) so titles, nut & fret numbers stay fixed
       const titleFs = Math.min(3.1, Math.max(2.4, h * 0.085));
       const numFs = Math.min(2.45, Math.max(2.0, h * 0.07));
-      const estTitleH = m.title ? (hasDots ? 6.0 : 4.8) : (hasDots ? 2.4 : 0);
-      const estNumH = showLabels ? (hasDots ? 6.0 : 4.2) : (hasDots ? 2.2 : 1.0);
+      const estTitleH = reserveTitle ? 6.0 : 2.4;
+      const estNumH = showLabels ? 5.4 : 2.2;
       const estBH = Math.max(10, h - estTitleH - estNumH);
       const estDotR = Math.min((estBH / (strings - 1)) * 0.36, fretW * 0.30, 3.2);
       const estRootR = estDotR * 1.15 + strokeW * 0.55;
 
-      const titleH = m.title
-        ? (hasDots ? (3.0 + titleFs * 0.25 + 1.5 + estRootR) : 5.0)
-        : (hasDots ? (estRootR + 0.8) : 0);
+      const titleH = reserveTitle
+        ? (3.0 + titleFs * 0.25 + 1.5 + estRootR)
+        : (estRootR + 0.8);
       const numH = showLabels
-        ? (hasDots ? (estRootR + 1.3 + numFs * 0.78 + 0.6) : 4.2)
-        : (hasDots ? (estRootR + 0.8) : 1.0);
+        ? (estRootR + 1.2 + numFs * 0.78 + 0.5)
+        : (estRootR + 0.8);
       const boardTop = y + titleH;
       const boardH = Math.max(8, h - titleH - numH);
       const rowH = boardH / (strings - 1);
@@ -1500,7 +1501,7 @@
           const fxCenter = leftHanded
             ? boardLeft + boardW - (f - 0.5) * fretW
             : boardLeft + (f - 0.5) * fretW;
-          const numY = boardTop + boardH + (hasDots ? (rootOuterR + 1.3 + numFs * 0.78) : 3.4);
+          const numY = boardTop + boardH + (rootOuterR + 1.2 + numFs * 0.78);
           parts.push(`<text x="${fxCenter.toFixed(2)}" y="${numY.toFixed(2)}" text-anchor="middle" font-size="${numFs.toFixed(2)}" font-weight="600" data-font-style="sans" font-family="${escapeXml(FONT_STACKS.sans)}" fill="${color}" fill-opacity="0.72">${f}</text>`);
         });
       }
@@ -1511,7 +1512,7 @@
         const sy = boardTop + row * rowH;
         for (let f = 0; f <= frets; f++) {
           const cx = f === 0
-            ? (leftHanded ? boardLeft + boardW + openPad * 0.56 : x + openPad * 0.44)
+            ? (leftHanded ? boardLeft + boardW + openPad * 0.54 : x + openPad * 0.46)
             : (leftHanded ? boardLeft + boardW - (f - 0.5) * fretW : boardLeft + (f - 0.5) * fretW);
           const dVal = m.dots && m.dots[`${logicalS}_${f}`];
           if (dVal === "dot") {
@@ -1695,10 +1696,15 @@
         const maxBH = count <= 3 ? 48 : (count === 4 ? 40 : 34);
         const boardH = Math.min(maxBH, (usableH - (count - 1) * 6.5) / count);
         const gapY = count > 1 ? (usableH - boardH * count) / (count - 1) : 0;
+        let sheetHasTitle = false;
+        for (let k = 0; k < count; k++) {
+          const mk = state.marks[`p${pageNumber}_i${k}`];
+          if (mk && mk.title) { sheetHasTitle = true; break; }
+        }
         for (let i = 0; i < count; i++) {
           const by = top + i * (boardH + gapY);
           const keyId = `p${pageNumber}_i${i}`;
-          parts.push(renderFretboardSvg(leftX, by, usableW, boardH, spec.strings, spec.frets, leftHanded, showLabels, color, strokeW, keyId, interactive));
+          parts.push(renderFretboardSvg(leftX, by, usableW, boardH, spec.strings, spec.frets, leftHanded, showLabels, color, strokeW, keyId, interactive, sheetHasTitle));
         }
         countText = `${count} fretboards/p`;
       } else if (state.cat === "piano") {
@@ -1728,8 +1734,13 @@
           const count = 2;
           const boardH = Math.min(44, (usableH - 12) / 2);
           const gapY = Math.max(8, usableH - boardH * 2);
+          let comboFbHasTitle = false;
+          for (let k = 0; k < count; k++) {
+            const mk = state.marks[`p${pageNumber}_i${k}`];
+            if (mk && mk.title) { comboFbHasTitle = true; break; }
+          }
           for (let i = 0; i < count; i++) {
-            parts.push(renderFretboardSvg(leftX, top + i * (boardH + gapY), usableW, boardH, 6, 12, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${i}`, interactive));
+            parts.push(renderFretboardSvg(leftX, top + i * (boardH + gapY), usableW, boardH, 6, 12, leftHanded, showLabels, color, strokeW, `p${pageNumber}_i${i}`, interactive, comboFbHasTitle));
           }
           countText = "2 fretboards + Notes";
         } else {

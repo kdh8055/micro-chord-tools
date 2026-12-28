@@ -1940,6 +1940,80 @@
       if (save) autoSave();
     }
 
+    const KNOWN_DEFAULT_TITLES = new Set([
+      "Guitar Chord Chart",
+      "Ukulele Chord Chart",
+      "Bass Chord Chart",
+      "Guitar Fretboard Diagram",
+      "Ukulele Fretboard Diagram",
+      "Bass Fretboard Diagram",
+      "Piano Keyboard Diagram",
+      "Chords & Lyrics Sheet",
+      "Chords & TAB Sheet",
+      "Fretboard & Notes Sheet",
+      "Guitar Essential Open Chords",
+      "Guitar Barre Chords (E & A Shapes)",
+      "Guitar Jazz 7th Chords",
+      "Ukulele Essential Chords",
+      "Piano Major Triads",
+      "Piano Minor Triads",
+      "A Minor Pentatonic Scale",
+      "C Major Scale (Fretboard Map)"
+    ]);
+
+    const KNOWN_DEFAULT_SUBS = new Set([
+      "Standard Tuning (EADGBE)",
+      "Standard Tuning (GCEA)",
+      "Standard Tuning (EADG)",
+      "Standard Tuning (BEADG)",
+      "12-Fret · Standard Tuning (EADGBE)",
+      "15-Fret · Standard Tuning (EADGBE)",
+      "12-Fret · Standard Tuning (GCEA)",
+      "12-Fret · Standard Tuning (EADG)",
+      "12-Fret · Standard Tuning (BEADG)",
+      "1-Octave Keyboard Reference",
+      "2-Octave Keyboard Reference",
+      "3-Octave Keyboard Reference",
+      "12-Fret Guitar Diagram · Standard Tuning",
+      "Blank Practice Sheet"
+    ]);
+
+    function getDefaultHeaderFor(cat, preset) {
+      if (cat === "chords") {
+        if (preset.includes("Ukulele")) return { title: "Ukulele Chord Chart", sub: "Standard Tuning (GCEA)" };
+        if (preset.includes("Bass 5")) return { title: "Bass Chord Chart", sub: "Standard Tuning (BEADG)" };
+        if (preset.includes("Bass")) return { title: "Bass Chord Chart", sub: "Standard Tuning (EADG)" };
+        return { title: "Guitar Chord Chart", sub: "Standard Tuning (EADGBE)" };
+      }
+      if (cat === "fretboard") {
+        if (preset.includes("Ukulele")) return { title: "Ukulele Fretboard Diagram", sub: "12-Fret · Standard Tuning (GCEA)" };
+        if (preset.includes("Bass 5")) return { title: "Bass Fretboard Diagram", sub: "12-Fret · Standard Tuning (BEADG)" };
+        if (preset.includes("Bass")) return { title: "Bass Fretboard Diagram", sub: "12-Fret · Standard Tuning (EADG)" };
+        if (preset.includes("15-Fr")) return { title: "Guitar Fretboard Diagram", sub: "15-Fret · Standard Tuning (EADGBE)" };
+        return { title: "Guitar Fretboard Diagram", sub: "12-Fret · Standard Tuning (EADGBE)" };
+      }
+      if (cat === "piano") {
+        if (preset === "1-Octave") return { title: "Piano Keyboard Diagram", sub: "1-Octave Keyboard Reference" };
+        if (preset === "3-Octave") return { title: "Piano Keyboard Diagram", sub: "3-Octave Keyboard Reference" };
+        return { title: "Piano Keyboard Diagram", sub: "2-Octave Keyboard Reference" };
+      }
+      if (preset === "Chords+Lyrics") return { title: "Chords & Lyrics Sheet", sub: "Standard Tuning (EADGBE)" };
+      if (preset === "Chords+TAB") return { title: "Chords & TAB Sheet", sub: "Standard Tuning (EADGBE)" };
+      return { title: "Fretboard & Notes Sheet", sub: "12-Fret · Standard Tuning (EADGBE)" };
+    }
+
+    function syncDefaultHeaderIfUnmodified(cat, preset) {
+      const def = getDefaultHeaderFor(cat, preset);
+      const curTitle = $("firstTitle").value.trim();
+      const curSub = $("firstSub").value.trim();
+      if (!curTitle || KNOWN_DEFAULT_TITLES.has(curTitle)) {
+        $("firstTitle").value = def.title;
+      }
+      if (!curSub || KNOWN_DEFAULT_SUBS.has(curSub)) {
+        $("firstSub").value = def.sub;
+      }
+    }
+
     function renderCategoryButtons() {
       const tabs = $("catTabs");
       tabs.innerHTML = "";
@@ -1953,6 +2027,7 @@
           state.preset = CATEGORIES[k].items[0];
           state.marks = {};
           $("quickFill").value = "blank";
+          syncDefaultHeaderIfUnmodified(state.cat, state.preset);
           renderCategoryButtons();
           syncDensityOptions();
           updateAll();
@@ -1971,6 +2046,7 @@
           state.preset = name;
           state.marks = {};
           $("quickFill").value = "blank";
+          syncDefaultHeaderIfUnmodified(state.cat, state.preset);
           renderCategoryButtons();
           updateAll();
         };
